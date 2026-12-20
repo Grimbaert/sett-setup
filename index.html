@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sett setup</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1d1d1b; --mute:#6b6a66; --line:#dddad3; --acc:#2563eb; --ok:#15803d; --bad:#b91c1c; --warn:#b45309; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161615; --card:#1f1f1d; --ink:#ecebe7; --mute:#a3a29c; --line:#34332f; --acc:#60a5fa; --ok:#4ade80; --bad:#f87171; --warn:#fbbf24; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding:14px 22px; border-bottom:1px solid var(--line); background:var(--card); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; letter-spacing:.02em; }
+  header .status { color:var(--mute); font-size:13px; }
+  header .spacer { flex:1; }
+  main { max-width:1040px; margin:0 auto; padding:18px 22px 60px; display:grid; gap:16px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 18px; }
+  section h2 { font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 10px; font-weight:600; }
+  button, select, input { font:inherit; color:inherit; }
+  button { background:var(--card); border:1px solid var(--line); border-radius:7px; padding:6px 12px; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button.danger { color:var(--bad); }
+  button:disabled { opacity:.5; cursor:default; }
+  select, input[type=text], input[type=number] { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 8px; }
+  input[type=text] { width:9.5em; font-family:ui-monospace, Menlo, monospace; }
+  input[type=number] { width:5em; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { font-weight:600; font-size:13px; color:var(--mute); }
+  td.c, th.c { text-align:center; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .grid2 { display:grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap:8px 22px; }
+  .field { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:4px 0; }
+  .field label { color:var(--ink); }
+  .hint { color:var(--mute); font-size:13px; }
+  .live { display:grid; grid-template-columns: repeat(5, 1fr); gap:10px; }
+  .jack { border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-height:84px; cursor:pointer; }
+  .jack.flash { border-color:var(--acc); box-shadow:0 0 0 2px color-mix(in srgb, var(--acc) 35%, transparent); }
+  .jack .t { font-size:12px; color:var(--mute); }
+  .jack .n { font-weight:600; font-family:ui-monospace, Menlo, monospace; }
+  .bar { height:8px; background:var(--bg); border:1px solid var(--line); border-radius:4px; overflow:hidden; margin-top:6px; }
+  .bar i { display:block; height:100%; background:var(--acc); width:0; transition:width .05s linear; }
+  .sw { display:inline-block; width:14px; height:14px; border:1.5px solid var(--mute); border-radius:3px; margin-right:4px; vertical-align:-2px; }
+  .sw.on { background:var(--acc); border-color:var(--acc); }
+  .pill { display:inline-block; padding:1px 8px; border-radius:20px; font-size:12px; border:1px solid var(--line); }
+  .pill.ok { color:var(--ok); border-color:currentColor; } .pill.bad { color:var(--bad); border-color:currentColor; } .pill.warn { color:var(--warn); border-color:currentColor; }
+  #log { font:12px/1.4 ui-monospace, Menlo, monospace; color:var(--mute); max-height:140px; overflow:auto; white-space:pre-wrap; }
+  .route input { width:18px; height:18px; }
+  .hidden { display:none !important; }
+  .connect { text-align:center; padding:28px 18px; }
+  .connect p { max-width:560px; margin:8px auto; }
+  tr.changed td { background: color-mix(in srgb, var(--acc) 8%, transparent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sett setup</h1>
+  <span class="status" id="status">not connected</span>
+  <span class="spacer"></span>
+  <span id="savedPill" class="pill hidden"></span>
+  <button id="btnSave" disabled title="Save to the box now (otherwise it saves by itself when nothing is played)">Save now</button>
+  <button id="btnRevert" disabled title="Undo the changes since the last save">Revert</button>
+</header>
+<main>
+  <section id="connectBox" class="connect">
+    <h2>Connect</h2>
+    <p>Connect the box with USB, then click Connect. Chrome or Edge asks once for permission to use MIDI devices (including SysEx).</p>
+    <div class="row" style="justify-content:center; margin-top:12px">
+      <button class="primary" id="btnConnect">Connect</button>
+    </div>
+    <div class="row hidden" id="portPick" style="justify-content:center; margin-top:14px">
+      <label>Input <select id="selIn"></select></label>
+      <label>Output <select id="selOut"></select></label>
+      <button id="btnUsePorts">Use these</button>
+    </div>
+    <p class="hint" id="connectHint">Use the port called <b>Sett</b> (not "Sett MIDI"). Safari doesn't support MIDI; iPad isn't supported.</p>
+  </section>
+
+  <section id="liveBox" class="hidden">
+    <h2>Pedals now</h2>
+    <div class="live" id="live"></div>
+    <p class="hint">Move a pedal or press a switch: its box lights up. Click a box to jump to its settings.</p>
+  </section>
+
+  <section id="namesBox" class="hidden">
+    <h2>Names</h2>
+    <p class="hint">Shown on the box: big in the stage view, and on the main page (first 6 characters). Up to 10 characters; empty = the default label.</p>
+    <table id="names"></table>
+  </section>
+
+  <section id="pedalBox" class="hidden">
+    <h2>Pedal jacks</h2>
+    <table id="pedals"></table>
+  </section>
+
+  <section id="routeBox" class="hidden">
+    <h2>MIDI routing</h2>
+    <p class="hint">Rows: where MIDI comes from. Columns: where it goes. A port never sends back to itself. TRS IN → TRS OUT is MIDI thru (a synth that echoes its input makes a loop).</p>
+    <table id="routes" class="route"></table>
+    <div class="row" style="margin-top:8px"><button id="btnRouteStd">Standard routes</button></div>
+  </section>
+
+  <section id="generalBox" class="hidden">
+    <h2>General</h2>
+    <div class="grid2" id="general"></div>
+  </section>
+
+  <section id="otherBox" class="hidden">
+    <h2>More settings</h2>
+    <p class="hint">Settings this page doesn't know yet (newer firmware), shown as the box describes them.</p>
+    <div class="grid2" id="other"></div>
+  </section>
+
+  <section id="toolsBox" class="hidden">
+    <h2>Backup and tools</h2>
+    <div class="row">
+      <button id="btnBackup">Back up to a file</button>
+      <label class="row"><button id="btnRestore">Restore from a file…</button><input type="file" id="fileRestore" accept=".sett" class="hidden"></label>
+      <span class="spacer" style="flex:1"></span>
+      <button id="btnBoot" title="Reboot into the UF2 bootloader to install new firmware">Firmware update…</button>
+      <button id="btnReset" class="danger">Reset all settings…</button>
+    </div>
+    <p class="hint">A backup holds every setting including the pedal calibrations and names. Restoring it onto the box saves it at once.</p>
+    <div id="info" class="hint"></div>
+  </section>
+
+  <section id="logBox" class="hidden">
+    <h2>Log</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+// Sett setup page: talks to the box with the setup protocol (firmware/PROTOCOL.md v0.2) over Web MIDI SysEx on the
+// "Sett" port. No build step, no libraries. The box describes its own settings (DESCRIBE), so this page also shows
+// settings it doesn't know yet.
+const MANU = 0x7D, PROD = 0x46;
+const C = { HELLO:1, GET:2, SET:3, DESCRIBE:4, DUMP:5, RESTORE:6, COMMIT:7, REVERT:8, SUBSCRIBE:9, BOOT:10, RESET:11, NAME:12 };
+const RESULT = ["ok","unknown command","unknown setting","out of range","read only","busy (a pedal is moving): try again","checksum error","wrong or damaged settings","storage error","not on this hardware","bad request"];
+const T = { NUM:0, ENUM:1, STR:2, ACTION:3, MASK:4 };
+const F = { RO:1, LIVE:2, RECONNECT:4 };
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v !== null && v !== undefined) e.setAttribute(k, v); } for (const k of kids) e.append(k); return e; };
+
+let midi = null, inPort = null, outPort = null, dev = 0;
+let params = [];            // from DESCRIBE: {pos,id,type,flags,count,min,max,def,name,help,labels,idx}
+let values = {};            // id -> [value per index]
+let seq = 0, pending = null, queue = [];
+let dumpParts = null, dumpResolve = null;
+let unsaved = false;
+
+function log(s) { const l = $("log"); l.textContent += s + "\n"; l.scrollTop = l.scrollHeight; }
+function status(s) { $("status").textContent = s; }
+function setUnsaved(u) { unsaved = u; const p = $("savedPill"); p.classList.remove("hidden"); p.className = "pill " + (u ? "warn" : "ok"); p.textContent = u ? "changes not saved yet" : "saved"; }
+
+// ---------- framing ----------
+function frame(cmd, payload) {
+  seq = (seq + 1) & 0x7F;
+  const m = [0xF0, MANU, PROD, dev, cmd, seq, ...payload];
+  let s = 0; for (let i = 4; i < m.length; i++) s += m[i];
+  m.push((128 - (s & 0x7F)) & 0x7F, 0xF7);
+  return { m, seq };
+}
+const b14 = v => [(v >> 7) & 0x7F, v & 0x7F];
+const strBytes = s => { const a = [...s].map(c => c.charCodeAt(0)).filter(c => c >= 0x20 && c <= 0x7E); return [a.length, ...a]; };
+class Reader {
+  constructor(m, start) { this.m = m; this.i = start; }
+  b() { return this.m[this.i++]; }
+  w() { const h = this.b(), l = this.b(); return (h << 7) | l; }
+  s() { const n = this.b(); let r = ""; for (let k = 0; k < n; k++) r += String.fromCharCode(this.b()); return r; }
+  more() { return this.i < this.m.length - 2; }
+}
+function send(cmd, payload = [], timeout = 1500) {
+  return new Promise((resolve, reject) => { queue.push({ cmd, payload, resolve, reject, timeout }); pump(); });
+}
+function pump() {
+  if (pending || !queue.length || !outPort) return;
+  const q = queue.shift(); const { m, seq: s } = frame(q.cmd, q.payload);
+  pending = { ...q, seq: s, timer: setTimeout(() => { pending = null; q.reject(new Error("no answer from the box")); pump(); }, q.timeout) };
+  outPort.send(m);
+}
+function onMessage(ev) {
+  const m = Array.from(ev.data);
+  if (m[0] !== 0xF0) return;
+  if (m[1] === 0x7E && m[3] === 0x06 && m[4] === 0x02) { if (identityResolve) identityResolve(m); return; }
+  if (m[1] !== MANU || m[2] !== PROD) return;
+  let s = 0; for (let i = 4; i < m.length - 1; i++) s += m[i];
+  if (s & 0x7F) { log("reply with a wrong checksum ignored"); return; }
+  const cmd = m[4];
+  if (cmd === 0x4D) { notify(new Reader(m, 6)); return; }
+  if (cmd === 0x45) { dumpBlock(new Reader(m, 6)); return; }
+  if (pending && cmd === (pending.cmd | 0x40) && m[5] === pending.seq) {
+    const p = pending; pending = null; clearTimeout(p.timer); p.resolve(new Reader(m, 6)); pump();
+  }
+}
+let identityResolve = null;
+function identity() {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => { identityResolve = null; reject(new Error("no answer")); }, 1200);
+    identityResolve = m => { clearTimeout(t); identityResolve = null; resolve(m); };
+    outPort.send([0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7]);
+  });
+}
+
+// ---------- connect ----------
+$("btnConnect").onclick = async () => {
+  if (!navigator.requestMIDIAccess) { $("connectHint").innerHTML = "<b>This browser has no Web MIDI.</b> Use Chrome or Edge on a computer."; return; }
+  try { midi = await navigator.requestMIDIAccess({ sysex: true }); }
+  catch (e) { $("connectHint").innerHTML = "<b>MIDI permission was refused.</b> Allow MIDI devices for this page in the browser's site settings, then try again."; return; }
+  midi.onstatechange = () => { if (outPort && outPort.state === "disconnected") lost(); };
+  const ins = [...midi.inputs.values()], outs = [...midi.outputs.values()];
+  const pick = list => list.find(p => /sett/i.test(p.name) && !/sett.*midi/i.test(p.name)) || null;
+  const fi = pick(ins), fo = pick(outs);
+  if (fi && fo) { await useP(fi, fo); return; }
+  $("selIn").replaceChildren(...ins.map(p => el("option", { value: p.id }, p.name)));
+  $("selOut").replaceChildren(...outs.map(p => el("option", { value: p.id }, p.name)));
+  $("portPick").classList.remove("hidden");
+  $("connectHint").textContent = ins.length ? "No port called \"Sett\" found: choose the box's first port." : "No MIDI devices found. Is the box plugged in?";
+};
+$("btnUsePorts").onclick = () => useP(midi.inputs.get($("selIn").value), midi.outputs.get($("selOut").value));
+async function useP(i, o) {
+  inPort = i; outPort = o; inPort.onmidimessage = onMessage;
+  status("connecting…");
+  try {
+    await identity();
+    const r = await send(C.HELLO);
+    const proto = r.b(), maj = r.b(), min = r.b(), pat = r.b(), tab = r.b(), board = r.s(), n = r.w(), free = r.w(), fw = r.more() ? r.s() : `${maj}.${min}.${pat}`;
+    if (proto !== 1) log(`protocol ${proto}: this page knows 1; some things may not work`);
+    $("info").textContent = `Firmware ${fw} · protocol ${proto} · settings table ${tab} · board ${board} · ${free} bytes free in the settings storage`;
+    status(`connected: Sett ${board.slice(-4)} · firmware ${fw}`);
+    params = [];
+    for (let k = 0; k < n + 1; k++) {
+      const d = await send(C.DESCRIBE, b14(k));
+      const pos = d.w(), id = d.w(); if (id === 0x3FFF) break;
+      const p = { pos, id, type: d.b(), flags: d.b(), count: d.b(), min: d.w(), max: d.w(), def: d.w(), name: d.s(), help: d.s() };
+      p.labels = []; for (let c = d.b(); c > 0; c--) p.labels.push(d.s());
+      p.idx = []; for (let c = d.b(); c > 0; c--) p.idx.push(d.s());
+      params.push(p);
+    }
+    await readAll();
+    render();
+    await send(C.SUBSCRIBE, [1, ...b14(40)]);
+    $("connectBox").classList.add("hidden");
+    for (const id of ["liveBox","namesBox","pedalBox","routeBox","generalBox","toolsBox","logBox"]) $(id).classList.remove("hidden");
+    $("btnSave").disabled = $("btnRevert").disabled = false;
+    setUnsaved(false);
+  } catch (e) {
+    status("not connected");
+    $("connectHint").innerHTML = `<b>The box didn't answer on "${o.name}".</b> Is it the box's first port ("Sett"), with firmware 0.7 or newer?`;
+    $("portPick").classList.remove("hidden");
+    log(e.message);
+  }
+}
+function lost() { status("box disconnected — plug it in and click Connect"); $("connectBox").classList.remove("hidden"); outPort = null; pending = null; queue = []; }
+async function readAll() {
+  for (const p of params) {
+    if (p.type === T.ACTION) continue;
+    values[p.id] = [];
+    for (let i = 0; i < p.count; i++) values[p.id][i] = await getValue(p, i);
+  }
+}
+function readValue(p, r) { return p.type === T.STR ? r.s() : (p.max > 127 ? r.w() : r.b()); }
+async function getValue(p, i) { const r = await send(C.GET, [...b14(p.id), i]); r.w(); r.b(); const code = r.b(); return code === 0 ? readValue(p, r) : null; }
+async function setValue(p, i, v) {
+  const payload = [...b14(p.id), i, ...(p.type === T.STR ? strBytes(v) : p.max > 127 ? b14(v) : [v & 0x7F])];
+  try {
+    const r = await send(C.SET, payload); r.w(); r.b(); const code = r.b(); const now = readValue(p, r);
+    values[p.id][i] = now;
+    if (code !== 0 && code !== 3) log(`${p.name} ${p.idx[i] || ""}: ${RESULT[code] || code}`);
+    if (code === 3) log(`${p.name} ${p.idx[i] || ""}: adjusted to what the box allows`);
+    if (p.type !== T.ACTION) setUnsaved(true);
+    return now;
+  } catch (e) { log(e.message); return values[p.id] ? values[p.id][i] : null; }
+}
+
+// ---------- rendering ----------
+const P = id => params.find(p => p.id === id);
+function control(p, i, onchange) {
+  const v = values[p.id] ? values[p.id][i] : null;
+  if (p.flags & F.RO) { const s = el("span", { class: "hint", "data-ro": `${p.id}:${i}` }); s.textContent = p.labels[v] ?? (v === 128 && p.id === 0x0107 ? "–" : v); return s; }
+  if (p.type === T.ENUM) {
+    const s = el("select", {}, ...p.labels.map((l, k) => el("option", { value: k }, l)));
+    s.value = v; s.onchange = async () => { s.value = await setValue(p, i, +s.value); onchange && onchange(); }; return s;
+  }
+  if (p.type === T.NUM) {
+    const n = el("input", { type: "number", min: p.min, max: p.max, value: v });
+    n.onchange = async () => { n.value = await setValue(p, i, Math.max(p.min, Math.min(p.max, +n.value | 0))); }; return n;
+  }
+  if (p.type === T.STR) {
+    const t = el("input", { type: "text", maxlength: p.max, value: v || "", placeholder: "default", spellcheck: "false" });
+    t.onchange = async () => { t.value = await setValue(p, i, t.value.replace(/[^\x20-\x7E]/g, "").slice(0, p.max)); refreshLiveNames(); }; return t;
+  }
+  if (p.type === T.ACTION) { const b = el("button", {}, p.help.replace(/^forget.*/i, "Forget")); b.onclick = async () => { if (confirm(`${p.help} ${p.idx[i] || ""}?`)) { await setValue(p, i, 1); await refreshJack(i); } }; return b; }
+  return el("span", { class: "hint" }, String(v));
+}
+const DEFAULT_LABEL = ["PEDAL 1","PEDAL 2","PEDAL 3","PEDAL 4","P1 TIP","P1 RING","P2 TIP","P2 RING","P3 TIP","P3 RING","P4 TIP","P4 RING","SW1 TIP","SW1 RING"];
+function render() {
+  // names
+  const pn = P(0x0300);
+  if (pn) {
+    const rows = [el("tr", {}, el("th", {}, "Jack"), el("th", {}, "As expression pedal"), el("th", {}, "Switch: tip"), el("th", {}, "Switch: ring"))];
+    for (let j = 0; j < 4; j++) rows.push(el("tr", { id: `nameRow${j}` }, el("td", {}, `PEDAL ${j + 1}`), el("td", {}, control(pn, j)), el("td", {}, control(pn, 4 + 2 * j)), el("td", {}, control(pn, 5 + 2 * j))));
+    rows.push(el("tr", { id: "nameRow4" }, el("td", {}, "SW 1"), el("td", { class: "hint" }, "—"), el("td", {}, control(pn, 12)), el("td", {}, control(pn, 13))));
+    $("names").replaceChildren(...rows);
+  } else $("namesBox").classList.add("hidden");
+  // pedal jacks
+  const cols = [0x0106, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105].map(P).filter(Boolean);
+  const head = el("tr", {}, el("th", {}, "Jack"), ...cols.map(p => el("th", {}, { 0x0106: "Plugged in", 0x0100: "Curve", 0x0101: "Invert", 0x0102: "Switch tip", 0x0103: "Switch ring", 0x0104: "Calibration", 0x0105: "" }[p.id])));
+  const prow = [head];
+  for (let j = 0; j < 4; j++) prow.push(el("tr", { id: `jackRow${j}` }, el("td", {}, `PEDAL ${j + 1}`), ...cols.map(p => el("td", {}, control(p, j)))));
+  const s1 = [0x0200, 0x0201].map(P);
+  if (s1[0]) prow.push(el("tr", { id: "jackRow4" }, el("td", {}, "SW 1"), el("td", { class: "hint" }, "switch"), el("td"), el("td"), el("td", {}, control(s1[0], 0)), el("td", {}, control(s1[1], 0)), el("td"), el("td")));
+  $("pedals").replaceChildren(...prow);
+  // routing
+  const pr = P(0x1000);
+  if (pr) {
+    const SRC = { pedal: "Pedals / switches", usb1: "USB Sett", usb2: "USB Sett MIDI", net1: "Network Sett", net2: "Network Sett MIDI", trs: "TRS IN" };
+    const DST = { u1: "USB Sett", u2: "USB Sett MIDI", n1: "Net Sett", n2: "Net Sett MIDI", tr: "TRS OUT" };
+    const self = { usb1: 0, usb2: 1, net1: 2, net2: 3 };
+    const rr = [el("tr", {}, el("th", {}, "From \\ To"), ...pr.labels.map(l => el("th", { class: "c" }, DST[l] || l)))];
+    pr.idx.forEach((src, i) => {
+      rr.push(el("tr", {}, el("td", {}, SRC[src] || src), ...pr.labels.map((l, d) => {
+        if (self[src] === d) return el("td", { class: "c hint" }, "—");
+        const cb = el("input", { type: "checkbox" }); cb.checked = (values[0x1000][i] >> d) & 1;
+        cb.onchange = async () => { const v = cb.checked ? values[0x1000][i] | (1 << d) : values[0x1000][i] & ~(1 << d); cb.checked = (await setValue(pr, i, v) >> d) & 1; };
+        return el("td", { class: "c" }, cb);
+      })));
+    });
+    $("routes").replaceChildren(...rr);
+  } else $("routeBox").classList.add("hidden");
+  // general
+  const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000]);
+  const gen = [], oth = [];
+  for (const p of params) {
+    if (known.has(p.id)) continue;
+    const box = (p.id < 0x0100 || (p.id >= 0x1100 && p.id < 0x1200)) ? gen : oth;
+    if (p.count === 1) box.push(el("div", { class: "field" }, el("label", {}, cap(p.help)), control(p, 0)));
+    else for (let i = 0; i < p.count; i++) box.push(el("div", { class: "field" }, el("label", {}, `${cap(p.help)} ${p.idx[i] || i + 1}`), control(p, i)));
+  }
+  $("general").replaceChildren(...gen);
+  $("other").replaceChildren(...oth); $("otherBox").classList.toggle("hidden", !oth.length);
+  // live
+  const lv = [];
+  for (let j = 0; j < 5; j++) lv.push(el("div", { class: "jack", id: `live${j}`, onclick: () => $(j < 4 ? `jackRow${j}` : "jackRow4").scrollIntoView({ behavior: "smooth", block: "center" }) },
+    el("div", { class: "t", id: `liveT${j}` }, j < 4 ? `PEDAL ${j + 1}` : "SW 1"), el("div", { class: "n", id: `liveN${j}` }, ""), el("div", { id: `liveV${j}` })));
+  $("live").replaceChildren(...lv);
+  refreshLiveNames();
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function nameOf(i) { const n = values[0x0300] && values[0x0300][i]; return n || DEFAULT_LABEL[i]; }
+function refreshLiveNames() { for (let j = 0; j < 5; j++) { const t = $(`liveN${j}`); if (t) t.textContent = j < 4 ? nameOf(j) : `${nameOf(12)} / ${nameOf(13)}`; } }
+async function refreshJack(j) {
+  for (const id of [0x0104, 0x0101]) { const p = P(id); if (p) values[id][j] = await getValue(p, j); }
+  render();
+}
+// live values (NOTIFY)
+let lastLive = [];
+function notify(r) {
+  for (let j = 0; j < 4; j++) {
+    const type = r.b(), v = r.w(), sw = r.b();
+    const key = `${type}:${v}:${sw}`; const box = $(`live${j}`); if (!box) continue;
+    if (lastLive[j] !== undefined && lastLive[j] !== key) flash(box);
+    lastLive[j] = key;
+    $(`liveT${j}`).textContent = `PEDAL ${j + 1} · ${["empty","…","switch","expression"][type] || ""}`;
+    $(`liveN${j}`).textContent = type === 2 ? `${nameOf(4 + 2 * j)} / ${nameOf(5 + 2 * j)}` : nameOf(j);
+    const out = $(`liveV${j}`);
+    if (type === 3) out.innerHTML = `<div class="bar"><i style="width:${v === 128 ? 0 : v / 1.27}%"></i></div><div class="hint">${v === 128 ? "–" : v}</div>`;
+    else if (type === 2) out.innerHTML = `<span class="sw ${sw & 1 ? "on" : ""}"></span>tip <span class="sw ${sw & 2 ? "on" : ""}" style="margin-left:8px"></span>ring`;
+    else out.innerHTML = "";
+    const ro = document.querySelector(`[data-ro="262:${j}"]`); if (ro) ro.textContent = ["empty","settling","switch","expression"][type];
+  }
+  const s1 = r.b(); const box = $("live4");
+  if (box) {
+    const key = String(s1); if (lastLive[4] !== undefined && lastLive[4] !== key) flash(box); lastLive[4] = key;
+    $("liveV4").innerHTML = s1 & 4 ? `<span class="sw ${s1 & 1 ? "on" : ""}"></span>tip <span class="sw ${s1 & 2 ? "on" : ""}" style="margin-left:8px"></span>ring` : `<span class="hint">empty</span>`;
+  }
+}
+function flash(b) { b.classList.add("flash"); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("flash"), 600); }
+
+// ---------- buttons ----------
+$("btnSave").onclick = async () => { const r = await send(C.COMMIT); const c = r.b(); if (c === 0) setUnsaved(false); else log("save: " + RESULT[c]); };
+$("btnRevert").onclick = async () => { await send(C.REVERT); await readAll(); render(); setUnsaved(false); };
+$("btnRouteStd").onclick = async () => { const p = P(0x1000); const std = [0x05, 0, 0x10, 0, 0x10, 0x0A]; for (let i = 0; i < p.count; i++) await setValue(p, i, std[i] ?? 0); render(); };
+$("btnReset").onclick = async () => {
+  if (!confirm("Reset ALL settings on the box (names, calibrations, routing, display, network) to the defaults?")) return;
+  const r = await send(C.RESET, [0x52, 0x45, 0x53, 0x54], 3000); const c = r.b();
+  if (c) { log("reset: " + RESULT[c]); return; }
+  await readAll(); render(); setUnsaved(false); log("all settings back to the defaults");
+};
+$("btnBoot").onclick = async () => {
+  if (!confirm("Reboot the box into the firmware update mode? A drive appears on the computer: copy the new .uf2 file onto it.")) return;
+  await send(C.BOOT, [0x42, 0x4F, 0x4F, 0x54]); status("box is in firmware update mode: copy the .uf2 file onto the drive that appeared");
+};
+// backup: DUMP_DATA blocks -> file
+function dumpBlock(r) {
+  if (!dumpParts) return;
+  const blk = r.b(), tot = r.b(), data = [];
+  while (r.more()) data.push(r.b());
+  dumpParts[blk] = unpack(data);
+  if (dumpParts.filter(Boolean).length === tot && dumpResolve) { const all = dumpParts.flat(); dumpParts = null; dumpResolve(all); }
+}
+function unpack(s) { const d = []; for (let g = 0; g < s.length; g += 8) { const top = s[g]; for (let i = 1; i < 8 && g + i < s.length; i++) d.push(s[g + i] | (((top >> (i - 1)) & 1) << 7)); } return d; }
+function pack(d) { const o = []; for (let g = 0; g < d.length; g += 7) { const k = Math.min(7, d.length - g); let top = 0; for (let i = 0; i < k; i++) top |= ((d[g + i] >> 7) & 1) << i; o.push(top); for (let i = 0; i < k; i++) o.push(d[g + i] & 0x7F); } return o; }
+$("btnBackup").onclick = async () => {
+  dumpParts = [];
+  const done = new Promise((res, rej) => { dumpResolve = res; setTimeout(() => rej(new Error("backup: no complete answer")), 5000); });
+  outPort.send(frame(C.DUMP, []).m);
+  try {
+    const bytes = await done;
+    const file = { format: "sett-settings", version: 1, firmware: $("info").textContent, date: new Date().toISOString(),
+                   names: values[0x0300] || [], record: btoa(String.fromCharCode(...bytes)) };
+    const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" })), download: `sett-backup-${new Date().toISOString().slice(0, 10)}.sett` });
+    a.click(); log(`backup saved (${bytes.length} bytes)`);
+  } catch (e) { log(e.message); }
+};
+$("btnRestore").onclick = () => $("fileRestore").click();
+$("fileRestore").onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    if (j.format !== "sett-settings") throw new Error("not a Sett backup file");
+    const bytes = [...atob(j.record)].map(c => c.charCodeAt(0));
+    if (!confirm(`Restore the backup from ${j.date ? j.date.slice(0, 10) : "?"} onto the box? All current settings are replaced.`)) return;
+    const BLOCK = 112, tot = Math.ceil(bytes.length / BLOCK);
+    for (let b = 0; b < tot; b++) {
+      const r = await send(C.RESTORE, [b, tot, ...pack(bytes.slice(b * BLOCK, (b + 1) * BLOCK))], 3000);
+      r.b(); const c = r.b(); if (c) throw new Error("restore: " + (RESULT[c] || c));
+    }
+    await readAll(); render(); setUnsaved(false); log("backup restored and saved");
+  } catch (e) { log(e.message); alert(e.message); }
+  ev.target.value = "";
+};
+</script>
+</body>
+</html>
