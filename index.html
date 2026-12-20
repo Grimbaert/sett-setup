@@ -27,6 +27,7 @@
   button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
   button.danger { color:var(--bad); }
   button:disabled { opacity:.5; cursor:default; }
+  input:disabled, select:disabled { opacity:.3; }
   select, input[type=text], input[type=number] { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 8px; }
   input[type=text] { width:9.5em; font-family:ui-monospace, Menlo, monospace; }
   input[type=number] { width:5em; }
@@ -99,6 +100,20 @@
     <table id="pedals"></table>
   </section>
 
+  <section id="linesBox" class="hidden">
+    <h2>Events and actions</h2>
+    <p class="hint">What each input sends. Up to 8 lines per input: when the <b>event</b> happens, the line sends its CC. Several lines on the same event all fire. "onoff" follows the momentary / toggle setting of the switch.</p>
+    <div class="row" style="margin-bottom:8px">
+      <label>Input <select id="lineIn"></select></label>
+      <label>Template <select id="lineTpl"></select></label>
+      <button id="btnTpl">Apply template</button>
+      <span class="spacer" style="flex:1"></span>
+      <label>Long press after <input type="number" id="longMs" min="200" max="2000" step="50" style="width:5.5em"> ms</label>
+    </div>
+    <table id="lines"></table>
+    <p class="hint" id="lineHint"></p>
+  </section>
+
   <section id="routeBox" class="hidden">
     <h2>MIDI routing</h2>
     <p class="hint">Rows: where MIDI comes from. Columns: where it goes. A port never sends back to itself. TRS IN → TRS OUT is MIDI thru (a synth that echoes its input makes a loop).</p>
@@ -145,8 +160,8 @@
 const MANU = 0x7D, PROD = 0x46;
 const C = { HELLO:1, GET:2, SET:3, DESCRIBE:4, DUMP:5, RESTORE:6, COMMIT:7, REVERT:8, SUBSCRIBE:9, BOOT:10, RESET:11, NAME:12 };
 const RESULT = ["ok","unknown command","unknown setting","out of range","read only","busy (a pedal is moving): try again","checksum error","wrong or damaged settings","storage error","not on this hardware","bad request"];
-const T = { NUM:0, ENUM:1, STR:2, ACTION:3, MASK:4 };
-const F = { RO:1, LIVE:2, RECONNECT:4 };
+const T = { NUM:0, ENUM:1, STR:2, ACTION:3, MASK:4, LINE:5 };
+const F = { RO:1, LIVE:2, RECONNECT:4, WO:8 };
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v !== null && v !== undefined) e.setAttribute(k, v); } for (const k of kids) e.append(k); return e; };
 
@@ -238,7 +253,7 @@ $("btnPorts").onclick = () => {
   const ins = [...midi.inputs.values()], outs = [...midi.outputs.values()];
   $("selIn").replaceChildren(...ins.map(p => el("option", { value: p.id }, p.name)));
   $("selOut").replaceChildren(...outs.map(p => el("option", { value: p.id }, p.name)));
-  for (const id of ["liveBox","namesBox","pedalBox","routeBox","generalBox","otherBox","toolsBox"]) $(id).classList.add("hidden");
+  for (const id of ["liveBox","namesBox","linesBox","pedalBox","routeBox","generalBox","otherBox","toolsBox"]) $(id).classList.add("hidden");
   $("connectBox").classList.remove("hidden"); $("portPick").classList.remove("hidden");
   $("connectHint").innerHTML = "Choose the input and output the box is on. Over the network: the computer's network MIDI session that is connected to the box's session <b>Sett &lt;ID&gt;</b> (not \"Sett &lt;ID&gt; MIDI\").";
   status("not connected");
@@ -269,7 +284,7 @@ async function useP(i, o) {
     // the box stops live values 5 s after the last message (firmware 0.7.3): renew every 2 s while the page is open
     clearInterval(renewTimer); renewTimer = setInterval(() => { if (outPort && !document.hidden) send(C.SUBSCRIBE, [1, ...b14(40)]).catch(() => {}); }, 2000);
     $("connectBox").classList.add("hidden");
-    for (const id of ["liveBox","namesBox","pedalBox","routeBox","generalBox","toolsBox","logBox"]) $(id).classList.remove("hidden");
+    for (const id of ["liveBox","namesBox","linesBox","pedalBox","routeBox","generalBox","toolsBox","logBox"]) $(id).classList.remove("hidden");
     $("btnSave").disabled = $("btnRevert").disabled = false;
     setUnsaved(false);
   } catch (e) {
@@ -282,21 +297,22 @@ async function useP(i, o) {
 function lost() { status("box disconnected — plug it in and click Connect"); $("connectBox").classList.remove("hidden"); outPort = null; pending = null; queue = []; }
 async function readAll() {
   for (const p of params) {
-    if (p.type === T.ACTION) continue;
+    if (p.type === T.ACTION || (p.flags & F.WO)) continue;
     values[p.id] = [];
     for (let i = 0; i < p.count; i++) values[p.id][i] = await getValue(p, i);
   }
 }
-function readValue(p, r) { return p.type === T.STR ? r.s() : (p.max > 127 ? r.w() : r.b()); }
+function readValue(p, r) { if (p.type === T.LINE) { const a = []; for (let k = 0; k < 8; k++) a.push(r.b()); return a; } return p.type === T.STR ? r.s() : (p.max > 127 ? r.w() : r.b()); }
 async function getValue(p, i) { const r = await send(C.GET, [...b14(p.id), i]); r.w(); r.b(); const code = r.b(); return code === 0 ? readValue(p, r) : null; }
 async function setValue(p, i, v) {
-  const payload = [...b14(p.id), i, ...(p.type === T.STR ? strBytes(v) : p.max > 127 ? b14(v) : [v & 0x7F])];
+  const payload = [...b14(p.id), i, ...(p.type === T.LINE ? v.map(x => x & 0x7F) : p.type === T.STR ? strBytes(v) : p.max > 127 ? b14(v) : [v & 0x7F])];
   try {
     const r = await send(C.SET, payload); r.w(); r.b(); const code = r.b(); const now = readValue(p, r);
     values[p.id][i] = now;
     if (code !== 0 && code !== 3) log(`${p.name} ${p.idx[i] || ""}: ${RESULT[code] || code}`);
     if (code === 3) log(`${p.name} ${p.idx[i] || ""}: adjusted to what the box allows`);
     if (p.type !== T.ACTION) setUnsaved(true);
+    if (code === 3 && p.type === T.LINE) log("that event doesn't fit this input (switch / pedal)");
     return now;
   } catch (e) { log(e.message); return values[p.id] ? values[p.id][i] : null; }
 }
@@ -357,7 +373,8 @@ function render() {
     $("routes").replaceChildren(...rr);
   } else $("routeBox").classList.add("hidden");
   // general
-  const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000]);
+  renderLines();
+  const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0402]);
   const gen = [], oth = [];
   for (const p of params) {
     if (known.has(p.id)) continue;
@@ -373,6 +390,62 @@ function render() {
     el("div", { class: "t", id: `liveT${j}` }, j < 4 ? `PEDAL ${j + 1}` : "SW 1"), el("div", { class: "n", id: `liveN${j}` }, ""), el("div", { id: `liveV${j}` })));
   $("live").replaceChildren(...lv);
   refreshLiveNames();
+}
+// ---------- events and actions (firmware 0.8) ----------
+const EV_HELP = { "-": "", onoff: "a = value when on, b = value when off", press: "a = value", release: "a = value", tap: "a = value (short press, sent on release)",
+  long: "a = value (held for the long-press time)", longrel: "a = value (released after a long press)", cont: "a = value at the heel, b = value at the toe (b < a reverses)",
+  toe: "a = value (pedal past 97 %)", leavetoe: "a = value (back below 90 %)", heel: "a = value (pedal below 3 %)", leaveheel: "a = value (back above 10 %)",
+  up: "a = value, when the pedal passes \"at\" going up", down: "a = value, when the pedal passes \"at\" going down" };
+const SW_EVENTS = ["-","onoff","press","release","tap","long","longrel"], PEDAL_EVENTS = ["-","cont","toe","leavetoe","heel","leaveheel","up","down"];
+let lineInput = 0;
+function lineLabels() { const p = P(0x0400); const i = p.labels.indexOf("|"); return { ev: p.labels.slice(0, i), ac: p.labels.slice(i + 1) }; }
+function renderLines() {
+  const pl = P(0x0400), pt = P(0x0401), plp = P(0x0402);
+  if (!pl) { $("linesBox").classList.add("hidden"); return; }
+  $("lineIn").replaceChildren(...DEFAULT_LABEL.map((l, i) => el("option", { value: i }, (values[0x0300] && values[0x0300][i]) ? `${l} · ${values[0x0300][i]}` : l)));
+  $("lineIn").value = lineInput;
+  $("lineIn").onchange = () => { lineInput = +$("lineIn").value; renderLines(); };
+  const sw = lineInput >= 4;
+  const tplOk = sw ? ["standard","tap/long","press/rel","clear"] : ["standard","heel off","toe switch","crossfade","clear"];
+  $("lineTpl").replaceChildren(...pt.labels.map((l, k) => tplOk.includes(l) ? el("option", { value: k }, l) : null).filter(Boolean));
+  $("btnTpl").onclick = async () => {
+    await setValue(pt, lineInput, +$("lineTpl").value);
+    for (let k = 0; k < 8; k++) values[0x0400][lineInput * 8 + k] = await getValue(pl, lineInput * 8 + k);
+    renderLines();
+  };
+  if (plp) { $("longMs").value = values[0x0402][0]; $("longMs").onchange = async () => { $("longMs").value = await setValue(plp, 0, Math.max(200, Math.min(2000, +$("longMs").value | 0))); }; }
+  const { ev, ac } = lineLabels();
+  const allowed = sw ? SW_EVENTS : PEDAL_EVENTS;
+  const head = el("tr", {}, ...["#", "Event", "Action", "CC", "a", "b", "Channel", "At"].map(h => el("th", {}, h)));
+  const rows = [head];
+  for (let k = 0; k < 8; k++) {
+    const idx = lineInput * 8 + k, v = values[0x0400][idx] || [0,0,0,0,0,0,0,0];
+    const evName = ev[v[0]] || "-";
+    const evSel = el("select", {}, ...allowed.map(n => el("option", { value: ev.indexOf(n) }, n))); evSel.value = v[0];
+    const acSel = el("select", {}, ...ac.map((n, i) => el("option", { value: i }, n))); acSel.value = v[1];
+    const num = (val, max = 127) => el("input", { type: "number", min: 0, max, value: val });
+    const cc = num(v[2]), a = num(v[3]), b = num(v[4]), at = num(v[6]);
+    const ch = el("select", {}, el("option", { value: 0 }, "global"), ...Array.from({ length: 16 }, (_, i) => el("option", { value: i + 1 }, i + 1))); ch.value = v[5];
+    const empty = !v[0] || !v[1];
+    for (const f of [cc, a, b, ch, at]) f.disabled = empty;
+    b.disabled = empty || !(evName === "onoff" || evName === "cont");
+    at.disabled = empty || !(evName === "up" || evName === "down");
+    const save = async (fresh) => {
+      let nv = [+evSel.value, +acSel.value, +cc.value | 0, +a.value | 0, +b.value | 0, +ch.value, +at.value | 0, 0];
+      if (fresh && nv[0] && !v[0]) {            // a new line: sensible values to start from
+        const name = ev[nv[0]]; nv = [nv[0], 1, (sw ? (lineInput < 12 ? 38 + lineInput : 28 + lineInput) : 21 + lineInput), name === "cont" ? 0 : 127, name === "cont" ? 127 : 0, 0, 64, 0];
+      }
+      if (nv[0] && !nv[1]) nv[1] = 1;
+      values[0x0400][idx] = await setValue(pl, idx, nv.map(x => Math.max(0, Math.min(127, x))));
+      renderLines();
+    };
+    evSel.onchange = () => save(true);
+    for (const f of [acSel, cc, a, b, ch, at]) f.onchange = () => save(false);
+    rows.push(el("tr", {}, el("td", { class: "hint" }, k + 1), el("td", { title: EV_HELP[evName] || "" }, evSel), el("td", {}, acSel), el("td", {}, cc), el("td", {}, a), el("td", {}, b), el("td", {}, ch), el("td", {}, at)));
+  }
+  $("lines").replaceChildren(...rows);
+  const used = [...new Set((values[0x0400].slice(lineInput * 8, lineInput * 8 + 8) || []).map(x => ev[x[0]]).filter(n => n && n !== "-"))];
+  $("lineHint").textContent = used.length ? used.map(n => `${n}: ${EV_HELP[n]}`).join(" · ") : "No lines: this input sends nothing.";
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function nameOf(i) { const n = values[0x0300] && values[0x0300][i]; return n || DEFAULT_LABEL[i]; }
