@@ -78,7 +78,13 @@
   .jg button { display:flex; justify-content:space-between; gap:6px; width:100%; text-align:left; margin:2px 0; padding:3px 8px; min-height:34px; font-size:13px; border-radius:6px; }
   .jg button.sel { background:var(--acc); border-color:var(--acc); color:#fff; }
   .jg button .nm { font-family:ui-monospace, Menlo, monospace; }
-  .tpls { display:flex; gap:6px; flex-wrap:wrap; } .tpls button { font-size:13px; padding:4px 10px; }
+  .tpls { display:flex; gap:6px; flex-wrap:wrap; align-items:center; } .tpls button { font-size:13px; padding:4px 10px; min-height:32px; }
+  .linesbox { border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .linesbox .head { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding-bottom:10px; margin-bottom:6px; border-bottom:1px solid var(--line2); }
+  .warn-cc { color:var(--warn); font-weight:700; cursor:help; margin-left:3px; }
+  dialog { border:1px solid var(--line); border-radius:12px; padding:18px 20px; max-width:460px; background:var(--card); color:var(--ink); box-shadow:0 10px 30px rgba(0,0,0,.25); }
+  dialog::backdrop { background:rgba(0,0,0,.25); }
+  dialog h3 { margin:0 0 8px; } dialog ul { margin:6px 0 10px; padding-left:20px; font-size:14px; }
   .helpbtn { border:1px solid var(--acc); color:var(--acc); border-radius:20px; padding:4px 12px; font-size:13px; }
   .helpbox { border:1px solid var(--acc); background:var(--accbg); border-radius:10px; padding:12px 16px; margin-bottom:12px; }
   .helpbox .hrow { display:grid; grid-template-columns: minmax(150px, 220px) 1fr; gap:10px; padding:4px 0; border-top:1px solid color-mix(in srgb, var(--acc) 20%, transparent); font-size:13px; }
@@ -129,24 +135,34 @@
       <div class="grid" style="margin-bottom:16px">
         <div class="card"><div class="cap">Name</div><div id="inName"></div><div class="note">Shown big in the stage view and on the main page (first 6 characters). Up to 10 characters.</div></div>
         <div class="card" id="inInfo"></div>
-        <div class="card"><div class="cap">Start from a template</div><div class="tpls" id="tpls"></div><div class="note">The box menu (Menu › Lines) offers the same templates. Its Curve and Toggle items edit line 1.</div></div>
       </div>
-      <h3 id="linesTitle">Lines</h3>
-      <div class="row" style="margin:0 0 8px">
-        <p class="hint" style="margin:0; flex:1 1 320px">When the event happens, the line does its action. All lines on the same event fire, top to bottom.</p>
-        <button class="helpbtn" id="btnHelp">When does each event happen?</button>
-        <button class="helpbtn" id="btnAcHelp">What does each action do?</button>
+      <div class="linesbox">
+        <div class="head">
+          <h3 id="linesTitle" style="margin:0">Lines</h3>
+          <div class="tpls"><span class="hint">Start from:</span><span id="tpls" class="tpls"></span></div>
+        </div>
+        <div class="row" style="margin:0 0 8px">
+          <p class="hint" style="margin:0; flex:1 1 320px">When the event happens, the line does its action. All lines on the same event fire, top to bottom.</p>
+          <button class="helpbtn" id="btnHelp">When does each event happen?</button>
+          <button class="helpbtn" id="btnAcHelp">What does each action do?</button>
+        </div>
+        <div class="helpbox hidden" id="acHelp" role="dialog" aria-label="What actions do">
+          <div class="row" style="justify-content:space-between; margin-bottom:6px"><b>What each action ("Do") does</b><button id="btnAcHelpClose">Close</button></div>
+          <div id="acHelpList"></div>
+        </div>
+        <div class="helpbox hidden" id="evHelp" role="dialog" aria-label="When events happen">
+          <div class="row" style="justify-content:space-between; margin-bottom:6px"><b id="evHelpTitle">When each event happens</b><button id="btnHelpClose">Close</button></div>
+          <div id="evHelpList"></div>
+        </div>
+        <div style="overflow-x:auto"><table id="lines"></table></div>
+        <div class="row" style="margin-top:10px"><button id="btnAddLine">+ Add line</button><span class="hint" id="lineHint"></span></div>
+        <p class="hint" style="margin:8px 0 0">Templates replace this input's lines; the box menu (Menu › Lines) has the same ones, and its Curve and Toggle items edit line 1.</p>
       </div>
-      <div class="helpbox hidden" id="acHelp" role="dialog" aria-label="What actions do">
-        <div class="row" style="justify-content:space-between; margin-bottom:6px"><b>What each action ("Do") does</b><button id="btnAcHelpClose">Close</button></div>
-        <div id="acHelpList"></div>
-      </div>
-      <div class="helpbox hidden" id="evHelp" role="dialog" aria-label="When events happen">
-        <div class="row" style="justify-content:space-between; margin-bottom:6px"><b id="evHelpTitle">When each event happens</b><button id="btnHelpClose">Close</button></div>
-        <div id="evHelpList"></div>
-      </div>
-      <div style="overflow-x:auto"><table id="lines"></table></div>
-      <div class="row" style="margin-top:10px"><button id="btnAddLine">+ Add line</button><span class="hint" id="lineHint"></span></div>
+      <dialog id="ccDlg" aria-labelledby="ccDlgTitle">
+        <h3 id="ccDlgTitle">CC already in use</h3>
+        <div id="ccDlgText"></div>
+        <div class="row" style="justify-content:flex-end; margin-top:10px"><button id="ccDlgUndo">Undo</button><button class="primary" id="ccDlgKeep">Keep both</button></div>
+      </dialog>
     </section>
 
     <section data-sec="layers" class="soonbox">
@@ -507,6 +523,41 @@ function lineLabels() {
   const i = p.labels.indexOf("|"), j = p.labels.indexOf("|", i + 1);
   return { ev: p.labels.slice(0, i), ac: p.labels.slice(i + 1, j < 0 ? undefined : j), cv: j < 0 ? [] : p.labels.slice(j + 1) };
 }
+// ---- CC already used by another input (0.8.2 page): popup with Undo, and a ⚠ in the CC cell ----
+const effCh = v => v[5] || (values[0x0001] ? values[0x0001][0] : 1);
+const usedLine = v => v && v[0] && v[1];
+function linePos(i, k) { let n = 0; for (let q = 0; q <= k; q++) if (usedLine(values[0x0400][i * 8 + q])) n++; return n; }
+function ccUsers(num, ch, exceptIn) {             // other inputs' lines that send CC num on channel ch
+  const out = [], { ev } = lineLabels();
+  for (let i = 0; i < 14; i++) {
+    if (i === exceptIn) continue;                 // the same input may reuse a CC (press / release, held)
+    for (let k = 0; k < 8; k++) { const v = values[0x0400][i * 8 + k]; if (usedLine(v) && v[2] === num && effCh(v) === ch) out.push({ i, k, ev: ev[v[0]] }); }
+  }
+  return out;
+}
+function ccClashes(inp, slots) {                  // [{num, ch, users}] for the given line slots of input inp
+  const seen = new Map();
+  for (const k of slots) {
+    const v = values[0x0400][inp * 8 + k]; if (!usedLine(v)) continue;
+    const key = v[2] + ":" + effCh(v); if (seen.has(key)) continue;
+    const u = ccUsers(v[2], effCh(v), inp); if (u.length) seen.set(key, { num: v[2], ch: effCh(v), users: u });
+  }
+  return [...seen.values()];
+}
+function askCc(found, undo) {
+  if (!found.length) return;
+  $("ccDlgText").replaceChildren(...found.map(f => el("div", {}, el("p", { style: "margin:0 0 2px" }, `CC ${f.num} on channel ${f.ch} is also sent by:`),
+      el("ul", {}, ...f.users.map(u => el("li", {}, `${inputTitle(u.i)}${values[0x0300] && values[0x0300][u.i] ? " (" + values[0x0300][u.i] + ")" : ""}, line ${linePos(u.i, u.k)}: ${EV_LABEL[u.ev] || u.ev}`))))),
+    el("p", { class: "hint", style: "margin:0" }, "The computer can't tell them apart: both move the same control. Keep it if that's what you want, e.g. two switches for one effect."));
+  $("ccDlgUndo").onclick = async () => { $("ccDlg").close(); await undo(); };
+  $("ccDlgKeep").onclick = () => $("ccDlg").close();
+  if ($("ccDlg").showModal) $("ccDlg").showModal(); else $("ccDlg").setAttribute("open", "");
+}
+async function restoreLines(inp, prev) {          // Undo: the input's lines as they were
+  const pl = P(0x0400);
+  for (let k = 0; k < 8; k++) if (JSON.stringify(values[0x0400][inp * 8 + k]) !== JSON.stringify(prev[k])) values[0x0400][inp * 8 + k] = await setValue(pl, inp * 8 + k, prev[k]);
+  await refreshLineViews(); renderInputs();
+}
 function inputTitle(i) { return i < 4 ? `P${i + 1} expression` : i < 12 ? `P${((i - 4) >> 1) + 1} ${i & 1 ? "ring" : "tip"}` : `SW1 ${i === 12 ? "tip" : "ring"}`; }
 function renderPick() {
   const groups = [];
@@ -556,9 +607,11 @@ function renderInputs() {
   const tplOk = sw ? ["standard", "toggle", "tap/long", "press/rel", "clear"] : ["standard", "heel off", "toe switch", "crossfade", "clear"];
   $("tpls").replaceChildren(...pt.labels.map((l, k) => tplOk.includes(l) ? el("button", { "data-tpl": l, onclick: async () => {
     if (l === "clear" && !confirm(`Remove every line of ${inputTitle(lineInput)}?`)) return;
-    await setValue(pt, lineInput, k);
-    for (let q = 0; q < 8; q++) values[0x0400][lineInput * 8 + q] = await getValue(pl, lineInput * 8 + q);
+    const inp = lineInput, prev = values[0x0400].slice(inp * 8, inp * 8 + 8).map(x => x && x.slice());
+    await setValue(pt, inp, k);
+    for (let q = 0; q < 8; q++) values[0x0400][inp * 8 + q] = await getValue(pl, inp * 8 + q);
     extraRow = -1; await refreshLineViews(); renderInputs();
+    askCc(ccClashes(inp, [0, 1, 2, 3, 4, 5, 6, 7]), () => restoreLines(inp, prev));
   } }, TPL_LABEL[l] || l) : null).filter(Boolean));
   const { ev, ac, cv } = lineLabels(), nb = lineBytes();
   const allowed = (sw ? SW_EVENTS : PEDAL_EVENTS).filter(n => ev.includes(n));
@@ -591,14 +644,19 @@ function renderInputs() {
       }
       if (!nv[0]) nv = Array(10).fill(0);       // "— (no line)" removes it
       nv[9] = nv[0] ? Math.max(2, Math.min(32, nv[9] || 8)) : 0;
+      const inp = lineInput, prev = values[0x0400].slice(inp * 8, inp * 8 + 8).map(x => x && x.slice());
       values[0x0400][idx] = await setValue(pl, idx, nv.slice(0, nb).map(x => Math.max(0, Math.min(127, x))));
       if (k === extraRow) extraRow = -1;
       await refreshLineViews(); renderInputs();
+      const now = values[0x0400][idx], was = prev[k];   // ask only when CC or channel changed, or a new line
+      if (usedLine(now) && (!usedLine(was) || was[2] !== now[2] || effCh(was) !== effCh(now))) askCc(ccClashes(inp, [k]), () => restoreLines(inp, prev));
     };
     evSel.onchange = () => save(true);
     for (const f of [acSel, cc, a, b, ch, at, cvSel, steps]) f.onchange = () => save(false);
     const vals = el("td", { style: "white-space:nowrap" }, a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : []));
-    const tds = [el("td", { class: "hint" }, String(pos + 1)), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), el("td", {}, cc), vals];
+    const users = empty ? [] : ccUsers(v[2], effCh(v), lineInput);
+    const ccTd = el("td", { style: "white-space:nowrap" }, cc, ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
+    const tds = [el("td", { class: "hint" }, String(pos + 1)), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), ccTd, vals];
     if (cv.length && !sw) tds.push(el("td", { style: "white-space:nowrap" }, ...(evName === "cont" ? [cvSel, ...(cv[v[8]] === "steps" ? [" ", steps] : [])] : [])));
     tds.push(el("td", {}, ch)); if (needAt) tds.push(el("td", {}, (evName === "up" || evName === "down") ? at : ""));
     rows.push(el("tr", { "data-line": k }, ...tds));

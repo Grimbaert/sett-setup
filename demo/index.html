@@ -135,18 +135,16 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
                 <div style="font-size: 12px; color: #5f5e5a; margin-top: 6px">Normally open / closed and TS plugs are found by the box. Momentary or toggle is chosen per line: "held: on / off" or "CC toggle".</div>
               </div>
             </template>
-            <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px">
-              <div style="font-size: 12px; color: #5f5e5a; margin-bottom: 4px">Start from a template <span style="color: #15803d">now</span></div>
-              <div style="display: flex; gap: 6px; flex-wrap: wrap">
-                <template data-for="templates" data-as="tp">
-                  <button onClick="{{tp.apply}}" style="background: #fff; border: 1px solid #d6d3cb; border-radius: 6px; padding: 4px 10px; min-height: 36px; font-size: 13px">{{tp.label}}</button>
-                </template>
-              </div>
-              <div style="font-size: 12px; color: #5f5e5a; margin-top: 6px">The box menu (Menu › Lines) offers the same templates. Its Curve and Toggle items edit line 1.</div>
-            </div>
           </div>
 
-          <h3 style="margin: 0 0 4px; font-size: 15px">Lines of {{cur.label}} · layer {{layerName}}</h3>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid #dddad3; padding-top: 12px; margin-bottom: 8px">
+            <h3 style="margin: 0; font-size: 15px">Lines of {{cur.label}} · layer {{layerName}}</h3>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center"><span style="font-size: 13px; color: #5f5e5a">Start from:</span>
+              <template data-for="templates" data-as="tp">
+                <button onClick="{{tp.apply}}" style="background: #fff; border: 1px solid #d6d3cb; border-radius: 6px; padding: 4px 10px; min-height: 32px; font-size: 13px">{{tp.label}}</button>
+              </template>
+            </div>
+          </div>
           <template data-if="inherited">
             <p style="margin: 0 0 8px; font-size: 13px; background: #eef4ff; border-radius: 6px; padding: 6px 10px">These lines come from layer {{parentName}}. Change one and this input gets its own lines in {{layerName}}.</p>
           </template>
@@ -180,7 +178,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
                     <td style="color: #5f5e5a">{{l.n}}</td>
                     <td><select aria-label="Event" value="{{l.ev}}" onChange="{{l.setEv}}"><template data-for="l.evOpts" data-as="o"><option value="{{o.v}}">{{o.t}}</option></template></select></td>
                     <td><select aria-label="Action" value="{{l.ac}}" onChange="{{l.setAc}}"><template data-for="acOpts" data-as="o"><option value="{{o.v}}">{{o.t}}</option></template></select></td>
-                    <td><input type="number" aria-label="Number" min="0" max="127" value="{{l.num}}" onChange="{{l.setNum}}" style="width: 4.5em"></td>
+                    <td><input type="number" aria-label="Number" min="0" max="127" value="{{l.num}}" onChange="{{l.setNum}}" style="width: 4.5em"><template data-if="l.warn"><span title="{{l.warnText}}" aria-label="CC also used by another input" style="color: #b45309; font-weight: 700; margin-left: 3px; cursor: help">⚠</span></template></td>
                     <td style="white-space: nowrap"><template data-if="l.isClock"><select aria-label="Clock" value="{{l.clock}}" onChange="{{l.setClock}}"><template data-for="clockOpts" data-as="o"><option value="{{o}}">{{o}}</option></template></select> </template><input type="number" aria-label="First value" min="0" max="300" value="{{l.a}}" onChange="{{l.setA}}" style="width: 4.2em"><template data-if="l.two"> <span style="color: #5f5e5a">{{l.sep}}</span> <input type="number" aria-label="Second value" min="0" max="127" value="{{l.b}}" onChange="{{l.setB}}" style="width: 4.2em"></template></td>
                     <td><template data-if="l.isCont"><select aria-label="Curve" value="{{l.curve}}" onChange="{{l.setCurve}}"><option value="linear">linear</option><option value="soft heel">soft heel</option><option value="soft toe">soft toe</option><option value="soft ends">soft ends</option><option value="soft middle">soft middle</option><option value="steps">steps…</option><option value="custom">custom… (later)</option></select></template></td>
                     <td><select aria-label="Channel" value="{{l.ch}}" onChange="{{l.setCh}}"><option value="0">global</option><option value="1">1</option><option value="2">2</option><option value="5">5</option><option value="10">10</option><option value="16">16</option></select></td>
@@ -194,8 +192,24 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
           </div>
           <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap">
             <button onClick="{{addLine}}" style="background: #fff; border: 1px solid #d6d3cb; border-radius: 6px; padding: 4px 12px; min-height: 36px">+ Add line ({{freeLines}} left)</button>
-            <span style="font-size: 13px; color: #5f5e5a; align-self: center">Items marked 0.9 / later are shown so the goal is clear; they don't work yet.</span>
+            <span style="font-size: 13px; color: #5f5e5a; align-self: center">Items marked 0.9 / later are shown so the goal is clear; they don't work yet. Templates replace this input's lines; the box menu (Menu › Lines) has the same ones.</span>
           </div>
+          <template data-if="clash">
+            <div style="position: fixed; inset: 0; background: rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; z-index: 50">
+              <div role="dialog" aria-label="CC already in use" style="background: #fff; border: 1px solid #dddad3; border-radius: 12px; padding: 18px 20px; max-width: 460px; box-shadow: 0 10px 30px rgba(0,0,0,.25)">
+                <h3 style="margin: 0 0 8px; font-size: 16px">CC already in use</h3>
+                <template data-for="clashItems" data-as="c">
+                  <p style="margin: 0 0 2px; font-size: 14px">{{c.head}}</p>
+                  <ul style="margin: 4px 0 10px; padding-left: 20px; font-size: 14px"><template data-for="c.users" data-as="u"><li>{{u.t}}</li></template></ul>
+                </template>
+                <p style="margin: 0; font-size: 13px; color: #5f5e5a">The computer can't tell them apart: both move the same control. Keep it if that's what you want, e.g. two switches for one effect.</p>
+                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px">
+                  <button onClick="{{clashUndo}}" style="background: #fff; border: 1px solid #d6d3cb; border-radius: 7px; padding: 6px 12px; min-height: 36px">Undo</button>
+                  <button onClick="{{clashKeep}}" style="background: #2563eb; border: 1px solid #2563eb; color: #fff; border-radius: 7px; padding: 6px 12px; min-height: 36px">Keep both</button>
+                </div>
+              </div>
+            </div>
+          </template>
         </section>
       </template>
 
@@ -442,6 +456,8 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 
+const CCAC = ['cc', 'ccpulse', 'cctog'];
+const EVNAME = ev => (SW_EV.concat(PEDAL_EV).find(x => x[0] === ev) || [ev, ev])[1];
 const LABELS = ['P1 expression','P2 expression','P3 expression','P4 expression','P1 tip','P1 ring','P2 tip','P2 ring','P3 tip','P3 ring','P4 tip','P4 ring','SW1 tip','SW1 ring'];
 const PEDAL_EV = [['cont','continuous'],['toe','toe down'],['leavetoe','leave toe'],['heel','heel down'],['leaveheel','leave heel'],['up','passes a value ↑'],['down','passes a value ↓'],['movup','starts moving up (0.9)'],['movdown','starts moving down (0.9)'],['stop','stops moving (0.9)'],['zonein','enters zone (0.9)'],['zoneout','leaves zone (0.9)']];
 const SW_EV = [['hold','held: on / off'],['press','press'],['release','release'],['tap','tap release'],['long','long press'],['longrel','long-press release'],['dtap','double-tap release (0.9)']];
@@ -556,7 +572,22 @@ class Component extends DCLogic {
     const Ls = this.state.L.slice(); const ly = Object.assign({}, Ls[this.state.layer]); ly.lines = ly.lines.slice(); ly.lines[i] = lines; Ls[this.state.layer] = ly;
     this.setState({ L: Ls });
   }
-  editLine(k, field, value) { const lines = this.ownLines(this.state.sel); lines[k] = Object.assign({}, lines[k], { [field]: value }); this.putLines(this.state.sel, lines); }
+  editLine(k, field, value) {
+    const i = this.state.sel, before = this.ownLines(i), lines = this.ownLines(i); lines[k] = Object.assign({}, lines[k], { [field]: value }); this.putLines(i, lines);
+    if (field === 'num' || field === 'ch' || field === 'ac') this.checkCc(i, [lines[k]], before);
+  }
+  // CC already sent by another input (same channel): popup with Undo / Keep both (as the setup page)
+  ccUsers(num, ch, except) {
+    const out = [];
+    for (let i = 0; i < 14; i++) { if (i === except) continue; this.linesOf(this.state.layer, i).lines.forEach((l, k) => { if (CCAC.includes(l.ac) && l.num === num && (l.ch || 1) === ch) out.push({ i, k, ev: l.ev }); }); }
+    return out;
+  }
+  checkCc(i, newLines, before) {
+    const found = [], seen = {};
+    newLines.forEach(l => { if (!CCAC.includes(l.ac)) return; const ch = l.ch || 1, key = l.num + ':' + ch; if (seen[key]) return; seen[key] = 1;
+      const u = this.ccUsers(l.num, ch, i); if (u.length) found.push({ num: l.num, ch, users: u }); });
+    if (found.length) this.setState({ clash: { found, i, before } });
+  }
   template(name) {
     const i = this.state.sel, pedal = i < 4;
     const cc = pedal ? 21 + i : (i < 12 ? 38 + i : 28 + i), x = pedal ? 102 + 2 * i : 110 + (i - 4);
@@ -569,7 +600,9 @@ class Component extends DCLogic {
       'tap / long': [L('tap', 'ccpulse', cc, 127, 0), L('long', 'cc', x, 127, 0), L('longrel', 'cc', x, 0, 0)],
       'clear': []
     };
+    const before = this.ownLines(i);
     this.putLines(i, T[name]);
+    this.checkCc(i, T[name], before);
   }
   renderVals() {
     const s = this.state, i = s.sel, pedal = i < 4;
@@ -587,7 +620,9 @@ class Component extends DCLogic {
       setEv: e => this.editLine(k, 'ev', e.target.value), setAc: e => this.editLine(k, 'ac', e.target.value),
       setNum: e => this.editLine(k, 'num', +e.target.value), setA: e => this.editLine(k, 'a', +e.target.value),
       setB: e => this.editLine(k, 'b', +e.target.value), setCurve: e => this.editLine(k, 'curve', e.target.value),
-      setCh: e => this.editLine(k, 'ch', +e.target.value), setDelay: e => this.editLine(k, 'delay', +e.target.value)
+      setCh: e => this.editLine(k, 'ch', +e.target.value), setDelay: e => this.editLine(k, 'delay', +e.target.value),
+      warn: CCAC.includes(l.ac) && this.ccUsers(l.num, l.ch || 1, i).length > 0,
+      warnText: CCAC.includes(l.ac) ? 'Also sent by ' + this.ccUsers(l.num, l.ch || 1, i).map(u => LABELS[u.i] + ' line ' + (u.k + 1)).join(', ') : ''
     }));
     const n = +s.portCount;
     const usbN = Array.from({ length: n }, (_, k) => 'USB ' + (k + 1)), netN = Array.from({ length: n }, (_, k) => 'Net ' + (k + 1));
@@ -606,7 +641,12 @@ class Component extends DCLogic {
       return { label: lab + (s.names[k] ? ' · ' + s.names[k] : ''), lines: own ? 'own (' + rr.lines.length + ')' : 'from ' + String.fromCharCode(65 + rr.from),
         state: !sw ? '–' : !hasTog ? 'no toggle' : own ? 'own state' : 'shared with ' + String.fromCharCode(65 + rr.from) };
     });
+    const clashItems = s.clash ? s.clash.found.map(f => ({ head: 'CC ' + f.num + ' on channel ' + f.ch + ' is also sent by:',
+      users: f.users.map(u => ({ t: LABELS[u.i] + (s.names[u.i] ? ' (' + s.names[u.i] + ')' : '') + ', line ' + (u.k + 1) + ': ' + EVNAME(u.ev) })) })) : [];
     return {
+      clash: !!s.clash, clashItems,
+      clashUndo: () => { const c = this.state.clash; this.putLines(c.i, c.before); this.setState({ clash: null }); },
+      clashKeep: () => this.setState({ clash: null }),
       nav, layers, curLines,
       layer: String(s.layer), layerName: String.fromCharCode(65 + s.layer), pickLayer: e => this.setState({ layer: +e.target.value }),
       parentVal: String(parent), parentName: String.fromCharCode(65 + r.from), parentNameOr: parent >= 0 ? 'layer ' + String.fromCharCode(65 + parent) : 'another layer',
