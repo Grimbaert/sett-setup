@@ -446,11 +446,11 @@ function render() {
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
   const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606]);
-  const LABEL = { 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
+  const LABEL = { 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
   for (const p of params) {
     if (known.has(p.id)) continue;
-    const to = p.id >= 0x0010 && p.id < 0x0020 ? disp : (p.id < 0x0010 || p.id === 0x0402) ? box : p.id >= 0x1100 && p.id < 0x1200 ? net : oth;
+    const to = p.id >= 0x0010 && p.id < 0x0020 ? disp : (p.id < 0x0010 || p.id === 0x0402 || p.id === 0x0404) ? box : p.id >= 0x1100 && p.id < 0x1200 ? net : oth;
     const lab = LABEL[p.id] || cap(p.help);
     if (p.count === 1) to.push(field(lab, control(p, 0)));
     else for (let i = 0; i < p.count; i++) to.push(field(`${lab} ${p.idx[i] || i + 1}`, control(p, i)));
@@ -519,9 +519,9 @@ const EV_WHEN = { held: "Sends a when the switch goes down and b when it comes u
   dtap: "Two short presses within 350 ms. With a double-tap line on the switch, a single tap release waits those 350 ms to be sure it was only one.",
   zonein: "When the pedal comes into the zone in \"At\" (from – to), from either side. 2 steps of slack at the edges.",
   zoneout: "When the pedal leaves that zone, at either edge.",
-  moveup: "When the pedal starts moving toe-wards (3 steps), once per movement. Rest 250 ms, or turn, and it can fire again.",
+  moveup: "When the pedal starts moving toe-wards (3 steps), once per movement. After it stopped (Settings › Pedal stopped after), or when it turns, it can fire again.",
   movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
-  stop: "When the pedal has been still for 250 ms after a movement (of at least 3 steps). Once per movement.",
+  stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
   stopup: "As \"stops moving\", but only when the movement went toe-wards last.", stopdown: "As \"stops moving\", but only when the movement went heel-wards last." };
 const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", pc: "Program change", sendall: "Send all states", layer: "Layer" };
 const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
@@ -642,9 +642,9 @@ function renderInputs() {
   if (hasLayers && lx > 0) {                       // 0.9.2: where this input's lines come from in this layer
     const from = layerFrom(lx, lineInput), ownNow = from === lx;
     note.classList.remove("hidden");
-    if (ownNow) note.replaceChildren(`Own lines in layer ${LAYER_TARGET[lx]}. `, el("button", { onclick: async () => {
-        if (!confirm(`Remove ${inputTitle(lineInput)}'s own lines in layer ${LAYER_TARGET[lx]} and take them from the base again?`)) return;
-        await setOwn(lx, lineInput, false); } }, `Use layer ${LAYER_TARGET[layerBaseOf(lx)] || "base"}'s lines again`));
+    if (ownNow) note.replaceChildren(layerBaseOf(lx) >= 0 ? `Own lines in layer ${LAYER_TARGET[lx]} (the others come from ${LAYER_TARGET[layerBaseOf(lx)]}). ` : `Layer ${LAYER_TARGET[lx]} is based on nothing: only inputs with their own lines send something, like this one. `, el("button", { onclick: async () => {
+        if (!confirm(layerBaseOf(lx) >= 0 ? `Remove ${inputTitle(lineInput)}'s own lines in layer ${LAYER_TARGET[lx]} and take them from layer ${LAYER_TARGET[layerBaseOf(lx)]} again?` : `Remove ${inputTitle(lineInput)}'s lines in layer ${LAYER_TARGET[lx]}? It then sends nothing in ${LAYER_TARGET[lx]}.`)) return;
+        await setOwn(lx, lineInput, false); } }, layerBaseOf(lx) >= 0 ? `Use layer ${LAYER_TARGET[layerBaseOf(lx)]}'s lines again` : `Remove them (layer ${LAYER_TARGET[lx]} is based on nothing: no lines then)`));
     else note.replaceChildren(from < 0 ? `No lines in layer ${LAYER_TARGET[lx]} (based on nothing). Add one and this input gets its own lines here.`
       : `These lines come from layer ${LAYER_TARGET[from]}. Change one and this input gets its own lines in ${LAYER_TARGET[lx]}.`);
   }
@@ -801,15 +801,22 @@ function renderLayers() {
     await setValue(P(0x0601), 0, n - 1); if (cur >= n - 1) await setLayer(0); renderLayerPick(); renderLayers(); } }, "− Fewer"));
   const card = el("div", { class: "card", style: "margin:12px 0" });
   const nameCtl = control(P(0x0603), cur, () => { renderLayerPick(); renderLayers(); }); nameCtl.setAttribute("aria-label", "Layer name"); nameCtl.placeholder = "e.g. Verse";
-  const rows = [el("div", { style: "font-weight:600; margin-bottom:6px" }, `Layer ${LAYER_TARGET[cur]}`), field("Name (up to 8 characters, shown on the box)", nameCtl)];
+  const stack = (label, ctl, hint) => el("label", { style: "display:flex; flex-direction:column; gap:4px; min-width:200px; flex:1 1 220px; max-width:320px" },
+    el("span", { style: "font-size:13px; color:var(--mute)" }, label), ctl, ...(hint ? [el("span", { class: "hint" }, hint)] : []));
+  nameCtl.style.width = "100%";
+  const flds = [stack("Name (up to 8 characters, shown on the box)", nameCtl)];
+  const rows = [el("div", { style: "font-weight:600; margin-bottom:8px" }, `Layer ${LAYER_TARGET[cur]}`)];
   if (cur > 0) {                                   // based on: never itself or a layer based on it (no loops)
     const ok = k => { for (let y = k, g = 0; y >= 0 && g < 9; g++) { if (y === cur) return false; y = layerBaseOf(y); } return true; };
     const sel = el("select", { id: "selBase", "aria-label": "Based on" }, el("option", { value: 0 }, "nothing (empty)"),
       ...LAYER_TARGET.slice(0, 8).map((t, k) => k < Math.max(n, 1) && ok(k) ? el("option", { value: k + 1 }, layerName(k)) : null).filter(Boolean));
     sel.value = values[0x0602][cur];
     sel.onchange = async () => { await setValue(P(0x0602), cur, +sel.value); await refreshLayerLines(); renderLayers(); renderInputs(); };
-    rows.push(field("Based on", sel), el("div", { class: "hint" }, "Changing a line in the base layer changes it here too, unless this layer has its own lines for that input."));
-  } else rows.push(el("div", { class: "hint" }, "Layer A holds lines for every input; the box starts in A."));
+    sel.style.width = "100%";
+    flds.push(stack("Based on", sel, "A change in the base changes this layer too, unless it has its own lines for that input."));
+  }
+  rows.push(el("div", { style: "display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start" }, ...flds));
+  if (cur === 0) rows.push(el("div", { class: "hint", style: "margin-top:6px" }, "Layer A holds lines for every input; the box starts in A."));
   card.replaceChildren(...rows);
   const tr = [el("tr", {}, ...["Input", `Lines in ${LAYER_TARGET[cur]}`, ...(cur > 0 ? ["Own lines", "Switch state"] : [])].map(h => el("th", {}, h)))];
   for (let i = 0; i < 14; i++) {
