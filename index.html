@@ -88,8 +88,10 @@
   .helpbtn { border:1px solid var(--acc); color:var(--acc); border-radius:20px; padding:4px 12px; font-size:13px; }
   .helpbox { border:1px solid var(--acc); background:var(--accbg); border-radius:10px; padding:12px 16px; margin-bottom:12px; }
   .helpbox .hrow { display:grid; grid-template-columns: minmax(150px, 220px) 1fr; gap:10px; padding:4px 0; border-top:1px solid color-mix(in srgb, var(--acc) 20%, transparent); font-size:13px; }
-  #lines input[type=number] { width:4.2em; }
-  #lines select.ev { width:11em; } #lines select.ac { width:7.5em; }
+  #lines input[type=number] { width:3.4em; padding-left:4px; padding-right:2px; }
+  #lines select.ev { width:9.6em; } #lines select.ac { width:7em; } #lines select { padding-left:4px; padding-right:2px; } #lines select.cv { width:6.6em; } #lines select.ch { width:4.8em; }
+  #lines td, #lines th { padding-left:2px; padding-right:2px; } #lines { font-size:13px; }
+  .linesWrap { overflow-x:auto; }
   .soonbox { color:var(--mute); }
   .soonbox .card { opacity:.75; }
 </style>
@@ -124,6 +126,8 @@
       <h2>Pedals now</h2>
       <p class="lead">The box's inputs live. Move a pedal or press a switch: its card lights up. Click a card to open that input.</p>
       <div class="live" id="live"></div>
+      <p id="sendAllRow" class="hidden" style="margin:12px 0 0"><button id="btnSendAll" title="Sends every pedal value, toggle and held switch again, e.g. after opening a project">Send all states</button>
+        <span class="hint">The computer gets where every pedal and switch is now.</span></p>
       <h3 style="margin-top:18px">Sent (newest first)</h3>
       <div class="mono" id="sentLog"><div class="hint">Move a pedal or press a switch.</div></div>
     </section>
@@ -368,7 +372,7 @@ async function readAll() {
     for (let i = 0; i < p.count; i++) values[p.id][i] = await getValue(p, i);
   }
 }
-const lineBytes = () => lineLabels().cv.length ? 10 : 8;   // 0.8.1: + curve, steps
+const lineBytes = () => { const l = lineLabels(); return l.ac.includes("note") ? 13 : l.cv.length ? 10 : 8; };   // 0.8.1: + curve, steps; 0.9.0: + top, delay
 function readValue(p, r) { if (p.type === T.LINE) { const a = []; for (let k = 0; k < lineBytes(); k++) a.push(r.b()); return a; } return p.type === T.STR ? r.s() : (p.max > 127 ? r.w() : r.b()); }
 async function getValue(p, i) { const r = await send(C.GET, [...b14(p.id), i]); r.w(); r.b(); const code = r.b(); return code === 0 ? readValue(p, r) : null; }
 async function setValue(p, i, v) {
@@ -435,7 +439,7 @@ function render() {
   renderInputs();
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
-  const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0500, 0x0001]);
+  const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001]);
   const LABEL = { 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
   for (const p of params) {
@@ -453,6 +457,8 @@ function render() {
   for (let j = 0; j < 5; j++) lv.push(el("div", { class: "jack", id: `live${j}`, onclick: () => { lineInput = j < 4 ? (liveType[j] === 2 ? 4 + 2 * j : j) : 12; extraRow = -1; renderInputs(); show("inputs"); } },
     el("div", { class: "t", id: `liveT${j}` }, j < 4 ? `PEDAL ${j + 1}` : "SW 1"), el("div", { class: "n", id: `liveN${j}` }, ""), el("div", { id: `liveV${j}` })));
   $("live").replaceChildren(...lv);
+  const psa = P(0x0403); $("sendAllRow").classList.toggle("hidden", !psa);   // 0.9.0
+  $("btnSendAll").onclick = async () => { if (psa) { await setValue(psa, 0, 1); const b = $("btnSendAll"); b.textContent = "Sent ✓"; setTimeout(() => b.textContent = "Send all states", 1200); } };
   refreshLiveNames();
   show(section);
 }
@@ -494,7 +500,8 @@ function renderMidi() {
 // event tokens from the box -> words on the page ("onoff" = the 0.8.0 name of "held")
 const EV_LABEL = { "-": "— (no line)", held: "held: on / off", onoff: "held: on / off", press: "press", release: "release", tap: "tap release", long: "long press",
   longrel: "long-press release", cont: "continuous", toe: "toe down", leavetoe: "leave toe", heel: "heel down", leaveheel: "leave heel",
-  up: "passes a value ↑", down: "passes a value ↓" };
+  up: "passes a value ↑", down: "passes a value ↓", dtap: "double tap", zonein: "enters a zone", zoneout: "leaves a zone",
+  moveup: "starts moving ↑", movedown: "starts moving ↓" };
 const EV_WHEN = { held: "Sends a when the switch goes down and b when it comes up: a momentary switch. With CC toggle it flips on the way down.",
   press: "The moment the switch goes down, every time. Never waits.", release: "The moment the switch comes up, every time, also after a long press.",
   tap: "On release, but only after a short press (shorter than the long-press time). Never after a long press.",
@@ -502,9 +509,16 @@ const EV_WHEN = { held: "Sends a when the switch goes down and b when it comes u
   cont: "Every change of the pedal: the value goes from a (heel) to b (toe) along the line's curve. b smaller than a reverses it.",
   toe: "Past 97 % of the travel.", leavetoe: "Back below 90 % after the toe. The gap stops it chattering.",
   heel: "Below 3 % of the travel.", leaveheel: "Back above 10 % after the heel.",
-  up: "When the pedal crosses the value in \"At\" going up (2 steps of hysteresis).", down: "When the pedal crosses the value in \"At\" going down." };
-const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)" };
-const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later." };
+  up: "When the pedal crosses the value in \"At\" going up (2 steps of hysteresis).", down: "When the pedal crosses the value in \"At\" going down.",
+  dtap: "Two short presses within 350 ms. With a double-tap line on the switch, a single tap release waits those 350 ms to be sure it was only one.",
+  zonein: "When the pedal comes into the zone in \"At\" (from – to), from either side. 2 steps of slack at the edges.",
+  zoneout: "When the pedal leaves that zone, at either edge.",
+  moveup: "When the pedal starts moving toe-wards (3 steps), once per movement. Rest 250 ms, or turn, and it can fire again.",
+  movedown: "When the pedal starts moving heel-wards (3 steps), once per movement." };
+const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", pc: "Program change", sendall: "Send all states" };
+const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
+  note: "Note on with velocity a; off on release (held) or after b × 10 ms.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again." };
+const CC_ACTIONS = ["cc", "cctoggle", "ccpulse"];
 // "What does each action do?" panel: [action, what it does, per kind of event, example]
 const AC_DOC = {
   cc: ["Sends a Control Change: CC number, value, on the line's channel.",
@@ -515,8 +529,18 @@ const AC_DOC = {
        "A looper or a bypass on one switch: press → CC toggle 85, 127 / 0."],
   ccpulse: ["Sends a, then b 50 ms later: a short button press for the computer.",
        "For software that reacts to a CC as a button and needs it released again: one event gives a complete press and release. Not for \"continuous\".",
-       "Next marker / next scene on a tap: tap release → CC pulse 40, 127 then 0."] };
-const SW_EVENTS = ["held", "onoff", "press", "release", "tap", "long", "longrel"], PEDAL_EVENTS = ["cont", "toe", "leavetoe", "heel", "leaveheel", "up", "down"];
+       "Next marker / next scene on a tap: tap release → CC pulse 40, 127 then 0."],
+  note: ["Plays a note: note number, velocity a.",
+       "On \"held: on / off\" the note sounds while the switch is down. On a one-time event the note stops after b × 10 ms (b = 0: 200 ms). Not for \"continuous\".",
+       "A kick drum on a switch: held → Note 36, velocity 100. A one-shot on the toe: toe down → Note 60, 110, length 30 (300 ms)."],
+  pc: ["Sends a Program change with the number (0-127) on the line's channel.",
+       "For presets and scenes. On a one-time event only. The display shows \"PC n\".",
+       "Two switches for presets: press → PC 1 on one, press → PC 2 on the other. Or double tap → PC 0 to go back."],
+  sendall: ["Sends the state of every pedal and switch again: every continuous value, every toggle and every held switch.",
+       "For when the computer (or a plug-in) has just been opened and doesn't know where the pedals are. Also in Menu › MIDI on the box, and as a button on \"Pedals now\".",
+       "A long press on SW1 ring → Send all states."] };
+const SW_EVENTS = ["held", "onoff", "press", "release", "tap", "dtap", "long", "longrel"],
+  PEDAL_EVENTS = ["cont", "toe", "leavetoe", "heel", "leaveheel", "up", "down", "zonein", "zoneout", "moveup", "movedown"];
 const TPL_LABEL = { standard: "standard", "heel off": "heel off", "toe switch": "toe switch", crossfade: "crossfade", "tap/long": "tap / long press", "press/rel": "press / release", toggle: "toggle", clear: "clear all" };
 function lineLabels() {
   const p = P(0x0400); if (!p) return { ev: [], ac: [], cv: [] };
@@ -531,14 +555,14 @@ function ccUsers(num, ch, exceptIn) {             // other inputs' lines that se
   const out = [], { ev } = lineLabels();
   for (let i = 0; i < 14; i++) {
     if (i === exceptIn) continue;                 // the same input may reuse a CC (press / release, held)
-    for (let k = 0; k < 8; k++) { const v = values[0x0400][i * 8 + k]; if (usedLine(v) && v[2] === num && effCh(v) === ch) out.push({ i, k, ev: ev[v[0]] }); }
+    for (let k = 0; k < 8; k++) { const v = values[0x0400][i * 8 + k]; if (usedLine(v) && CC_ACTIONS.includes(lineLabels().ac[v[1]]) && v[2] === num && effCh(v) === ch) out.push({ i, k, ev: ev[v[0]] }); }
   }
   return out;
 }
 function ccClashes(inp, slots) {                  // [{num, ch, users}] for the given line slots of input inp
   const seen = new Map();
   for (const k of slots) {
-    const v = values[0x0400][inp * 8 + k]; if (!usedLine(v)) continue;
+    const v = values[0x0400][inp * 8 + k]; if (!usedLine(v) || !CC_ACTIONS.includes(lineLabels().ac[v[1]])) continue;
     const key = v[2] + ":" + effCh(v); if (seen.has(key)) continue;
     const u = ccUsers(v[2], effCh(v), inp); if (u.length) seen.set(key, { num: v[2], ch: effCh(v), users: u });
   }
@@ -620,8 +644,9 @@ function renderInputs() {
   const free = [...Array(8).keys()].filter(k => !used.includes(k));
   if (extraRow >= 0 && used.includes(extraRow)) extraRow = -1;
   const rowsShown = [...used, ...(extraRow >= 0 ? [extraRow] : [])].sort((a, b) => a - b);
-  const needAt = !sw && used.some(k => ev[lineAt(k)[0]] === "up" || ev[lineAt(k)[0]] === "down");
-  const head = el("tr", {}, ...["#", "When", "Do", "CC", "Value(s)", ...(cv.length && !sw ? ["Curve"] : []), "Channel", ...(needAt ? ["At"] : [])].map(h => el("th", {}, h)));
+  const AT_EV = ["up", "down", "zonein", "zoneout"], hasDelay = nb >= 13;
+  const needAt = !sw && rowsShown.some(k => AT_EV.includes(ev[lineAt(k)[0]]));
+  const head = el("tr", {}, ...["#", "When", "Do", "Number", "Value(s)", ...(cv.length && !sw ? ["Curve"] : []), "Channel", ...(needAt ? ["At"] : []), ...(hasDelay ? ["Delay ms"] : [])].map(h => el("th", { title: h === "Delay ms" ? "Wait this long (ms) before the line sends" : h === "Number" ? "CC number, note number or program" : "" }, h)));
   const rows = [head];
   rowsShown.forEach((k, pos) => {
     const idx = lineInput * 8 + k, v = lineAt(k);
@@ -629,20 +654,30 @@ function renderInputs() {
     const evSel = el("select", { class: "ev", "aria-label": "Event" }, el("option", { value: 0 }, EV_LABEL["-"]), ...allowed.filter(n => n !== "onoff" || evName === "onoff").map(n => el("option", { value: ev.indexOf(n) }, EV_LABEL[n] || n))); evSel.value = v[0];
     const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...ac.map((n, i) => i ? el("option", { value: i }, AC_LABEL[n] || n) : null).filter(Boolean)); acSel.value = v[1] || 1;
     const num = (val, min = 0, max = 127, aria = "") => el("input", { type: "number", min, max, value: val, "aria-label": aria });
-    const cc = num(v[2], 0, 127, "CC number"), a = num(v[3], 0, 127, "First value"), b = num(v[4], 0, 127, "Second value"), at = num(v[6], 0, 127, "At value");
-    const ch = el("select", { "aria-label": "Channel" }, el("option", { value: 0 }, "global"), ...Array.from({ length: 16 }, (_, i) => el("option", { value: i + 1 }, i + 1))); ch.value = v[5];
-    const cvSel = el("select", { "aria-label": "Curve" }, ...cv.map((n, i) => el("option", { value: i }, n === "steps" ? "steps…" : n))); cvSel.value = v[8] ?? 0;
+    const isNote = acName === "note", isPc = acName === "pc", isAll = acName === "sendall", isZone = evName === "zonein" || evName === "zoneout";
+    const cc = num(v[2], 0, 127, isNote ? "Note number" : isPc ? "Program" : "CC number"), a = num(v[3], 0, 127, isNote ? "Velocity" : "First value"),
+      b = num(v[4], 0, 127, isNote ? "Length (x 10 ms)" : "Second value"), at = num(v[6], 0, 127, isZone ? "Zone from" : "At value"), hi = num(v[10] ?? 127, 0, 127, "Zone to");
+    const dMs = v.length >= 13 ? ((v[11] & 0x7F) | ((v[12] & 0x7F) << 7)) * 10 : 0;
+    const delay = el("input", { type: "number", min: 0, max: 5000, step: 10, value: dMs, "aria-label": "Delay (ms)", title: "delay in ms (0-5000, steps of 10)" }); delay.style.width = "3.8em";
+    at.style.width = hi.style.width = "3em";
+    if (isNote) { a.title = "velocity"; b.title = "length × 10 ms (0 = 200 ms); not used on held"; cc.title = "note number (60 = middle C)"; }
+    const ch = el("select", { class: "ch", "aria-label": "Channel" }, el("option", { value: 0 }, "global"), ...Array.from({ length: 16 }, (_, i) => el("option", { value: i + 1 }, i + 1))); ch.value = v[5];
+    const cvSel = el("select", { class: "cv", "aria-label": "Curve" }, ...cv.map((n, i) => el("option", { value: i }, n === "steps" ? "steps…" : n))); cvSel.value = v[8] ?? 0;
     const steps = num(v[9] || 8, 2, 32, "Number of steps"); steps.title = "number of steps (2-32)"; steps.style.width = "3.6em";
     const empty = !v[0];
-    for (const f of [acSel, cc, a, b, ch, at, cvSel, steps]) f.disabled = empty;
-    const two = evName === "held" || evName === "onoff" || evName === "cont" || acName === "cctoggle" || acName === "ccpulse";
-    const sep = evName === "cont" ? "→" : acName === "ccpulse" ? "then" : "/";
+    for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay]) f.disabled = empty;
+    const heldEv = evName === "held" || evName === "onoff";
+    const two = isNote ? !heldEv : (heldEv || evName === "cont" || acName === "cctoggle" || acName === "ccpulse");
+    const sep = isNote ? "len" : evName === "cont" ? "→" : acName === "ccpulse" ? "then" : "/";
     const save = async (fresh) => {
-      let nv = [+evSel.value, +acSel.value || 1, +cc.value | 0, +a.value | 0, +b.value | 0, +ch.value, +at.value | 0, 0, +cvSel.value | 0, +steps.value | 0];
+      const ds = Math.max(0, Math.min(500, Math.round((+delay.value || 0) / 10)));
+      let nv = [+evSel.value, +acSel.value || 1, +cc.value | 0, +a.value | 0, +b.value | 0, +ch.value, +at.value | 0, 0, +cvSel.value | 0, +steps.value | 0, +hi.value | 0, ds & 0x7F, ds >> 7];
       if (fresh && nv[0] && !v[0]) {            // a new line: sensible values to start from
-        const name = ev[nv[0]]; nv = [nv[0], 1, (sw ? (lineInput < 12 ? 38 + lineInput : 28 + lineInput) : 21 + lineInput), name === "cont" ? 0 : 127, name === "cont" ? 127 : 0, 0, 64, 0, 0, 8];
+        const name = ev[nv[0]], z = name === "zonein" || name === "zoneout";
+        nv = [nv[0], 1, (sw ? (lineInput < 12 ? 38 + lineInput : 28 + lineInput) : 21 + lineInput), name === "cont" ? 0 : 127, name === "cont" ? 127 : 0, 0, z ? 40 : 64, 0, 0, 8, z ? 90 : 127, 0, 0];
       }
-      if (!nv[0]) nv = Array(10).fill(0);       // "— (no line)" removes it
+      if (fresh && nv[0] && v[0] && ["zonein", "zoneout"].includes(ev[nv[0]]) && !["zonein", "zoneout"].includes(evName)) { nv[6] = 40; nv[10] = 90; }
+      if (!nv[0]) nv = Array(13).fill(0);       // "— (no line)" removes it
       nv[9] = nv[0] ? Math.max(2, Math.min(32, nv[9] || 8)) : 0;
       const inp = lineInput, prev = values[0x0400].slice(inp * 8, inp * 8 + 8).map(x => x && x.slice());
       values[0x0400][idx] = await setValue(pl, idx, nv.slice(0, nb).map(x => Math.max(0, Math.min(127, x))));
@@ -652,16 +687,18 @@ function renderInputs() {
       if (usedLine(now) && (!usedLine(was) || was[2] !== now[2] || effCh(was) !== effCh(now))) askCc(ccClashes(inp, [k]), () => restoreLines(inp, prev));
     };
     evSel.onchange = () => save(true);
-    for (const f of [acSel, cc, a, b, ch, at, cvSel, steps]) f.onchange = () => save(false);
-    const vals = el("td", { style: "white-space:nowrap" }, a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : []));
-    const users = empty ? [] : ccUsers(v[2], effCh(v), lineInput);
-    const ccTd = el("td", { style: "white-space:nowrap" }, cc, ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
+    for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay]) f.onchange = () => save(false);
+    const vals = el("td", { style: "white-space:nowrap" }, ...(isPc || isAll ? [] : [a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : [])]));
+    const users = empty || !CC_ACTIONS.includes(acName) ? [] : ccUsers(v[2], effCh(v), lineInput);
+    const ccTd = el("td", { style: "white-space:nowrap" }, ...(isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
     const tds = [el("td", { class: "hint" }, String(pos + 1)), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), ccTd, vals];
     if (cv.length && !sw) tds.push(el("td", { style: "white-space:nowrap" }, ...(evName === "cont" ? [cvSel, ...(cv[v[8]] === "steps" ? [" ", steps] : [])] : [])));
-    tds.push(el("td", {}, ch)); if (needAt) tds.push(el("td", {}, (evName === "up" || evName === "down") ? at : ""));
+    tds.push(el("td", {}, isAll ? "" : ch));
+    if (needAt) tds.push(el("td", { style: "white-space:nowrap" }, ...(isZone ? [at, " ", el("span", { class: "hint" }, "–"), " ", hi] : (evName === "up" || evName === "down") ? [at] : [])));
+    if (hasDelay) tds.push(el("td", {}, delay));
     rows.push(el("tr", { "data-line": k }, ...tds));
   });
-  if (rowsShown.length === 0) rows.push(el("tr", {}, el("td", { colspan: 8, class: "hint" }, "No lines: this input sends nothing. Add one, or start from a template.")));
+  if (rowsShown.length === 0) rows.push(el("tr", {}, el("td", { colspan: 10, class: "hint" }, "No lines: this input sends nothing. Add one, or start from a template.")));
   $("lines").replaceChildren(...rows);
   const left = free.length - (extraRow >= 0 ? 1 : 0);
   $("btnAddLine").classList.remove("hidden");
@@ -675,10 +712,11 @@ function renderInputs() {
     el("div", { class: "hrow" }, el("b", {}, "What the line then does"), el("span", {}, "See \"What does each action do?\".")));
   $("acHelpList").replaceChildren(...Object.keys(AC_DOC).filter(n => ac.includes(n)).map(n => el("div", { class: "hrow" }, el("b", {}, AC_LABEL[n]),
       el("span", {}, AC_DOC[n][0], el("br"), el("span", { class: "hint" }, AC_DOC[n][1]), el("br"), el("i", {}, "Example: " + AC_DOC[n][2])))),
-    el("div", { class: "hrow" }, el("b", {}, "Value(s)"), el("span", {}, "a and b are what the action sends: one value (a), on / off (a / b), a range (a → b), or a then b (CC pulse). 0-127.")),
-    el("div", { class: "hrow" }, el("b", {}, "CC"), el("span", {}, "The controller number, 0-127. Each input starts with its own (PEDAL 1-4: 21-24, switches 40-49); templates use 102-119 for their extra lines.")),
+    el("div", { class: "hrow" }, el("b", {}, "Value(s)"), el("span", {}, "a and b are what the action sends: one value (a), on / off (a / b), a range (a → b), a then b (CC pulse), or velocity and length (Note). 0-127.")),
+    el("div", { class: "hrow" }, el("b", {}, "Number"), el("span", {}, "The CC number, note number or program, 0-127. Each input starts with its own CC (PEDAL 1-4: 21-24, switches 40-49); templates use 102-119 for their extra lines.")),
+    el("div", { class: "hrow" }, el("b", {}, "Delay"), el("span", {}, "Waits this long before the line sends (0-5000 ms, steps of 10). For a held line both the on and the off wait. Lines on the same event can be spread out in time this way.")),
     el("div", { class: "hrow" }, el("b", {}, "Channel"), el("span", {}, "\"global\" = the channel set in MIDI (and Menu › MIDI on the box); or 1-16 for this line only.")),
-    el("div", { class: "hrow" }, el("b", {}, "More actions"), el("span", {}, "Notes, program changes, MIDI clock, layers, generators and \"send all states\" come with firmware 0.9.")));
+    el("div", { class: "hrow" }, el("b", {}, "More actions"), el("span", {}, "Layers, MIDI clock and generators come in the next 0.9 updates.")));
 }
 $("btnHelp").onclick = () => { $("evHelp").classList.toggle("hidden"); $("acHelp").classList.add("hidden"); };
 $("btnAcHelp").onclick = () => { $("acHelp").classList.toggle("hidden"); $("evHelp").classList.add("hidden"); };
