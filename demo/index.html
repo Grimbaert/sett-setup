@@ -25,7 +25,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
   <header style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 24px; background: #ffffff; border-bottom: 1px solid #dddad3">
     <img src="../icon-peek.svg" alt="" style="width: 44px; height: 44px; display: block">
     <h1 style="margin: 0; font-size: 19px; font-weight: 700">Sett setup</h1>
-    <span style="font-size: 13px; color: #5f5e5a">demo · simulated box Sett B318 · firmware 0.8 + planned</span>
+    <span style="font-size: 13px; color: #5f5e5a">demo · simulated box Sett B318 · firmware 0.8.1 + planned</span>
     <span style="flex: 1"></span>
     <span style="font-size: 13px; color: #5f5e5a">Layer</span>
     <select aria-label="Layer being edited" value="{{layer}}" onChange="{{pickLayer}}"><template data-for="layers" data-as="ly"><option value="{{ly.i}}">{{ly.full}}</option></template></select>
@@ -43,7 +43,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
       </template>
       <div style="margin-top: 14px; padding: 12px; border: 1px dashed #d6d3cb; border-radius: 8px; font-size: 12px; color: #5f5e5a; line-height: 1.5">
         <div style="font-weight: 600; color: #1d1d1b; margin-bottom: 4px">Tags</div>
-        <div><span style="color: #15803d; font-weight: 600">now</span> in firmware 0.8</div>
+        <div><span style="color: #15803d; font-weight: 600">now</span> in firmware 0.8.1</div>
         <div><span style="color: #b45309; font-weight: 600">0.9</span> next</div>
         <div><span style="color: #6d28d9; font-weight: 600">later</span> after 1.0</div>
       </div>
@@ -153,7 +153,16 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
           <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 8px">
             <p style="margin: 0; font-size: 13px; color: #5f5e5a; flex: 1 1 320px">When the event happens, the line does its action, after its delay. All lines on the same event fire, top to bottom.</p>
             <button onClick="{{openHelp}}" style="background: #fff; border: 1px solid #2563eb; color: #1d4ed8; border-radius: 20px; padding: 4px 12px; min-height: 36px; font-size: 13px">When does each event happen?</button>
+            <button onClick="{{openAcHelp}}" style="background: #fff; border: 1px solid #2563eb; color: #1d4ed8; border-radius: 20px; padding: 4px 12px; min-height: 36px; font-size: 13px">What does each action do?</button>
           </div>
+          <template data-if="showAcHelp">
+            <div role="dialog" aria-label="What actions do" style="border: 1px solid #2563eb; background: #f3f7ff; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px"><b>What each action ("Do") does</b><button onClick="{{closeAcHelp}}" aria-label="Close" style="background: #fff; border: 1px solid #d6d3cb; border-radius: 6px; min-height: 32px; padding: 2px 10px">Close</button></div>
+              <template data-for="acHelp" data-as="h">
+                <div style="display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 10px; padding: 4px 0; border-top: 1px solid #dbe5f8; font-size: 13px"><b>{{h.name}} <span style="font-weight: 400; color: {{h.tagFg}}">{{h.tag}}</span></b><span>{{h.text}}<br><span style="color: #5f5e5a">{{h.more}}</span><br><i>Example: {{h.ex}}</i></span></div>
+              </template>
+            </div>
+          </template>
           <template data-if="showHelp">
             <div role="dialog" aria-label="When events happen" style="border: 1px solid #2563eb; background: #f3f7ff; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px"><b>When each event happens ({{cur.kind}})</b><button onClick="{{closeHelp}}" aria-label="Close" style="background: #fff; border: 1px solid #d6d3cb; border-radius: 6px; min-height: 32px; padding: 2px 10px">Close</button></div>
@@ -266,8 +275,8 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
             <label style="display: flex; gap: 8px; align-items: center">Send clock to <select><option>USB 1 + TRS</option><option>routing</option></select></label>
             <label style="display: flex; gap: 8px; align-items: center">Ports <span style="color: #b45309; font-size: 12px">0.9</span> <select value="{{portCount}}" onChange="{{setPorts}}"><option value="2">2 USB + 2 network</option><option value="4">4 USB + 4 network</option></select></label>
           </div>
-          <h3 style="margin: 0 0 6px; font-size: 15px">Port names <span style="color: #b45309; font-size: 12px">0.9</span></h3>
-          <p style="margin: 0 0 8px; font-size: 13px; color: #5f5e5a">How the ports show up on the computer. Any name; the box adds nothing. USB names change after the box reconnects; network names at once.</p>
+          <h3 style="margin: 0 0 6px; font-size: 15px">Port names <span style="color: #15803d; font-size: 12px">now</span></h3>
+          <p style="margin: 0 0 8px; font-size: 13px; color: #5f5e5a">How the ports show up on the computer. Any name; "#" = the box ID. USB names change when the box connects again; network names at the next power-up.</p>
           <div style="overflow-x: auto; margin-bottom: 16px">
             <table>
               <thead><tr><th>Port</th><th>USB name</th><th>Network session name</th><th>Used for</th></tr></thead>
@@ -298,7 +307,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
       <template data-if="isCurves">
         <section style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
           <h2 style="margin: 0 0 4px; font-size: 18px">Curves</h2>
-          <p style="margin: 0 0 12px; color: #5f5e5a; font-size: 14px">Fixed curves <span style="color: #15803d">now</span>, in steps <span style="color: #b45309">0.9</span>, drawn by hand <span style="color: #6d28d9">later</span>: 5–8 points, any continuous line can use them. Dead zones, steps and log-taper volume curves are possible.</p>
+          <p style="margin: 0 0 12px; color: #5f5e5a; font-size: 14px">Fixed curves and steps <span style="color: #15803d">now</span> (per line, in Inputs), drawn by hand <span style="color: #6d28d9">later</span>: 5–8 points, any continuous line can use them. Dead zones, steps and log-taper volume curves are possible.</p>
           <svg viewBox="0 0 300 200" role="img" aria-label="A custom curve with a flat part in the middle" style="width: 100%; max-width: 420px; background: #f6f5f2; border-radius: 8px">
             <polyline points="20,180 80,120 130,100 170,100 230,50 280,20" fill="none" stroke="#2563eb" stroke-width="3"></polyline>
             <circle cx="20" cy="180" r="5" fill="#2563eb"></circle><circle cx="80" cy="120" r="5" fill="#2563eb"></circle><circle cx="130" cy="100" r="5" fill="#2563eb"></circle><circle cx="170" cy="100" r="5" fill="#2563eb"></circle><circle cx="230" cy="50" r="5" fill="#2563eb"></circle><circle cx="280" cy="20" r="5" fill="#2563eb"></circle>
@@ -322,7 +331,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>USB power</span><select><option>auto</option></select></div>
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Long press after</span><span><input type="number" value="600" aria-label="Long press in ms" style="width: 5em"> ms</span></div>
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Device number (SysEx)</span><input type="number" value="0" aria-label="Device number" style="width: 4em"></div>
-            <div style="font-size: 13px; color: #5f5e5a; margin-top: 6px">Board E6614104031BB318 · firmware 0.8.0</div>
+            <div style="font-size: 13px; color: #5f5e5a; margin-top: 6px">Board E6614104031BB318 · firmware 0.8.1</div>
           </div>
           <div style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
             <h2 style="margin: 0 0 8px; font-size: 18px">Network</h2>
@@ -455,6 +464,22 @@ const HELP = [
   ['Values', 'all', 'a and b are what the action sends: one value (a), on / off (a / b), a range (a → b), or a then b (CC pulse, ~50 ms apart). Delay: the line fires that long after its event.']
 ];
 const ACTIONS = [['cc','CC'],['ccpulse','CC pulse (a, then b)'],['cctog','CC toggle'],['clock','MIDI clock… (0.9)'],['sendall','Send all states (0.9)'],['note','Note (0.9)'],['pc','Program change (0.9)'],['layer','Layer (0.9)'],['gen','Generator (0.9)'],['tempo','Tap tempo (0.9)'],['transport','Transport (later)'],['key','Keystroke (later)'],['sysex','SysEx (later)']];
+// "What does each action do?": [action, tag, what it does, how with each kind of event, example]
+const ACDOC = [
+  ['CC', 'now', 'Sends a Control Change: CC number, value, on the line\'s channel.', 'One-time event: sends a. Held: a when the switch goes down, b when it comes up. Continuous: follows the pedal from a (heel) to b (toe) through the line\'s curve; b below a reverses it.', 'continuous → CC 74, 0 → 127 for a filter'],
+  ['CC pulse', 'now', 'Sends a, then b 50 ms later: a short button press for the computer.', 'For software that reacts to a CC as a button and needs it released again. Not for continuous.', 'tap release → CC pulse 40, 127 then 0 for "next scene"'],
+  ['CC toggle', 'now', 'Remembers on / off: each time sends the other value, a first.', 'Use on press for a latching switch; LED and display show the state. On held it flips when the switch goes down. Unplugged while on: b is sent. In a layer based on another, an inherited line shares its state.', 'press → CC toggle 85, 127 / 0 for a looper'],
+  ['MIDI clock…', '0.9', 'Start, stop, start / stop, continue, tap tempo or set tempo (BPM) of the box\'s clock.', 'Sends real-time messages to where MIDI › Clock says. Tap tempo takes the time between taps.', 'SW1 tip tap → clock start / stop'],
+  ['Send all states', '0.9', 'Sends every pedal position and switch state of the current layer at once.', 'So the DAW matches the box after loading a project. Also a button on Pedals now and in Menu › MIDI.', 'long press SW1 ring → send all states'],
+  ['Note', '0.9', 'Note on with velocity a; note off when it ends.', 'Held: on while down. Press: on, off after a set length. Continuous: velocity from the pedal on the next note.', 'held → note C1, velocity 100 for a sampler'],
+  ['Program change', '0.9', 'Sends program a (1-128), optionally with a bank first.', 'One-time events. With a generator list it steps through programs.', 'press → program 5'],
+  ['Layer', '0.9', 'Switches to a layer: next, previous, a fixed one, or back.', 'The layer letter shows on the main page and in the stage view.', 'tap release → next layer, long press → layer A'],
+  ['Generator', '0.9', 'Starts, stops, steps or resets a generator (LFO, random, list, counter).', 'A switch can step it (one step per tap) or start a run that plays once or a number of times.', 'long press → start G4 (fade out)'],
+  ['Tap tempo', '0.9', 'Sets the box\'s tempo from the time between taps.', 'Generators and the clock can follow it.', 'press → tap tempo'],
+  ['Transport', 'later', 'Play, stop, record as MIDI Machine Control or DAW-specific messages.', '', 'press → play / stop'],
+  ['Keystroke', 'later', 'The box types a key on the computer (USB keyboard).', 'For page turners and software without MIDI learn.', 'press → arrow right (page turn)'],
+  ['SysEx', 'later', 'Sends your own SysEx message.', 'For gear that only listens to SysEx.', 'press → patch dump request']
+];
 const NAV = [['live','Pedals now','now'],['inputs','Inputs & lines','now'],['layers','Layers','0.9'],['gens','Generators','0.9'],['midi','MIDI, ports & routing','now'],['curves','Curves','0.9'],['settings','Settings','now'],['backup','Profiles & backup','']];
 const TAGC = { 'now': '#15803d', '0.9': '#b45309', 'later': '#6d28d9', '': '#5f5e5a' };
 const LNAMES = ['Verse', 'Chorus', 'Solo', '', '', '', '', ''];
@@ -601,7 +626,9 @@ class Component extends DCLogic {
             bg: i === k ? '#2563eb' : '#fff', fg: i === k ? '#fff' : '#1d1d1b', bd: i === k ? '#2563eb' : '#e4e1da' })) };
       }),
       acOpts: ACTIONS.map(([v, t]) => ({ v, t })), clockOpts: CLOCK_MODES,
-      help: HELP.filter(h => h[1] === 'all' || (pedal ? h[1] === 'pedal' : h[1] === 'switch')).map(h => ({ name: h[0], text: h[2] })), showHelp: !!s.help, openHelp: () => this.setState({ help: true }), closeHelp: () => this.setState({ help: false }),
+      help: HELP.filter(h => h[1] === 'all' || (pedal ? h[1] === 'pedal' : h[1] === 'switch')).map(h => ({ name: h[0], text: h[2] })), showHelp: !!s.help, openHelp: () => this.setState({ help: true, acHelp: false }), closeHelp: () => this.setState({ help: false }),
+      acHelp: ACDOC.map(([name, tag, text, more, ex]) => ({ name, tag, tagFg: TAGC[tag] || '#5f5e5a', text, more, ex })),
+      showAcHelp: !!s.acHelp, openAcHelp: () => this.setState({ acHelp: true, help: false }), closeAcHelp: () => this.setState({ acHelp: false }),
       templates: (pedal ? ['standard', 'heel off', 'toe switch', 'crossfade', 'clear'] : ['standard', 'toggle', 'tap / long', 'clear']).map(nm => ({ label: nm, apply: () => this.template(nm) })),
       cur: { label: LABELS[i], name: s.names[i], isPedal: pedal, isSwitch: !pedal, kind: pedal ? 'expression pedal' : 'switch', contact: i >= 12 ? (i === 12 ? 'tip' : 'ring') : (i % 2 === 0 ? 'tip' : 'ring') },
       setName: e => { const names = s.names.slice(); names[i] = e.target.value.slice(0, 10); this.setState({ names }); },
