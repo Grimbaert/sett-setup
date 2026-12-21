@@ -113,7 +113,7 @@
     <label>Output <select id="selOut"></select></label>
     <button id="btnUsePorts">Use these</button>
   </div>
-  <p class="hint" id="connectHint">Use the box's first port, called <b>Sett</b> unless you renamed it. Safari doesn't support MIDI; iPad isn't supported.</p>
+  <p class="hint" id="connectHint">Use the box's first port, called <b>Sett 1</b> (before firmware 0.8.3: <b>Sett</b>) unless you renamed it. Safari doesn't support MIDI; iPad isn't supported.</p>
   <p class="hint">Just looking? <a href="https://grimbaert.github.io/sett-setup/demo/">Try the demo</a> with a simulated box.</p>
 </section>
 
@@ -303,7 +303,7 @@ $("btnConnect").onclick = async () => {
   midi.onstatechange = () => { if (outPort && outPort.state === "disconnected") lost(); };
   const ins = [...midi.inputs.values()], outs = [...midi.outputs.values()];
   // the box's first port: "Sett" (0.8.1: names can be changed; the second port is "Sett 2" or, before 0.8.1, "Sett MIDI")
-  const pick = list => list.find(p => /^sett$/i.test(p.name.trim())) || list.find(p => /sett/i.test(p.name) && !/midi|\b2$/i.test(p.name)) || null;
+  const pick = list => list.find(p => /^sett( 1)?$/i.test(p.name.trim())) || list.find(p => /sett/i.test(p.name) && !/midi|\b2$/i.test(p.name)) || null;
   const fi = pick(ins), fo = pick(outs);
   if (fi && fo) { await useP(fi, fo); return; }
   $("selIn").replaceChildren(...ins.map(p => el("option", { value: p.id }, p.name)));
@@ -428,7 +428,7 @@ function renderNav() {
 }
 function portLabel(k) {     // port name in use: the setting, or the default, with '#' = the box ID
   const v = values[0x0500] && values[0x0500][k];
-  return (v || (P(0x0500) ? ["Sett", "Sett 2", "Sett #", "Sett # 2"][k] : ["Sett", "Sett MIDI", "Sett #", "Sett # MIDI"][k])).replace(/#/g, boxTail || "#");
+  return (v || (P(0x0500) ? ["Sett 1", "Sett 2", "Sett #", "Sett # 2"][k] : ["Sett", "Sett MIDI", "Sett #", "Sett # MIDI"][k])).replace(/#/g, boxTail || "#");
 }
 function render() {
   renderNav();
@@ -467,7 +467,7 @@ function renderMidi() {
     $("portNames").replaceChildren(el("tr", {}, ...["Port", "USB name", "Network session name", "Used for (standard routes)"].map(h => el("th", {}, h))),
       ...[0, 1].map(k => {
         const u = control(pp, k, () => renderMidi()), n = control(pp, 2 + k, () => renderMidi());
-        u.placeholder = ["Sett", "Sett 2"][k]; n.placeholder = ["Sett #", "Sett # 2"][k]; u.style.width = "12em"; n.style.width = "14em";
+        u.placeholder = ["Sett 1", "Sett 2"][k]; n.placeholder = ["Sett #", "Sett # 2"][k]; u.style.width = "12em"; n.style.width = "14em";
         return el("tr", {}, el("td", {}, String(k + 1)), el("td", {}, u), el("td", {}, n), el("td", { class: "hint" }, used[k]));
       }));
   } else $("portNames").replaceChildren(el("tr", {}, el("td", { class: "hint" }, "Fixed names in this firmware: Sett, Sett MIDI (USB and network).")));

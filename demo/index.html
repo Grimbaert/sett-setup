@@ -632,7 +632,7 @@ class Component extends DCLogic {
       const key = src + '>' + d, self = src === d || (src === 'TRS IN' && false);
       return { self, can: !self, on: !!s.routes[key], aria: src + ' to ' + d, flip: () => this.setState(st => ({ routes: Object.assign({}, st.routes, { [key]: !st.routes[key] }) })) };
     }) }));
-    const portNames = [['Sett', 'Sett B318', 'setup app + pedals'], ['Sett 2', 'Sett B318 2', 'TRS jacks (standard routes)'], ['Sett 3', 'Sett B318 3', 'free'], ['Sett 4', 'Sett B318 4', 'free']];
+    const portNames = [['Sett 1', 'Sett B318', 'setup app + pedals'], ['Sett 2', 'Sett B318 2', 'TRS jacks (standard routes)'], ['Sett 3', 'Sett B318 3', 'free'], ['Sett 4', 'Sett B318 4', 'free']];
     const steps = +s.genSteps, pts = [];
     for (let k = 0; k <= 300; k++) { let x = k / 300; if (steps) x = Math.floor(x * steps) / steps; const y = shape(s.genShape, x); pts.push((10 + k) + ',' + (130 - y * 120).toFixed(1)); }
     const layerRows = LABELS.map((lab, k) => {
