@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sett setup – demo of the planned app</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<style>
+body{margin:0;background:#f6f5f2}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+select,input,button{font:inherit;color:inherit}
+select,input[type=number],input[type=text]{background:#f6f5f2;border:1px solid #d6d3cb;border-radius:6px;padding:4px 6px;min-height:32px;box-sizing:border-box}
+input[type=range]{width:100%;accent-color:#2563eb}
+input[type=checkbox]{width:18px;height:18px;accent-color:#2563eb}
+button{cursor:pointer}
+table{border-collapse:collapse;width:100%}
+th{font-size:12px;font-weight:600;color:#5f5e5a;text-align:left;padding:6px 6px;border-bottom:1px solid #dddad3}
+td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-size:14px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="tpl">
+<div style="font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1d1d1b; font-size: 15px; line-height: 1.45; min-height: 100vh">
+  <header style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 24px; background: #ffffff; border-bottom: 1px solid #dddad3">
+    <img src="../icon-peek.svg" alt="" style="width: 44px; height: 44px; display: block">
+    <h1 style="margin: 0; font-size: 19px; font-weight: 700">Sett setup</h1>
+    <span style="font-size: 13px; color: #5f5e5a">demo · simulated box Sett B318 · firmware 0.8 + planned</span>
+    <span style="flex: 1"></span>
+    <span style="font-size: 13px; color: #5f5e5a">Layer</span>
+    <select aria-label="Layer being edited" value="{{layer}}" onChange="{{pickLayer}}"><template data-for="layers" data-as="ly"><option value="{{ly.i}}">{{ly.full}}</option></template></select>
+    <span style="font-size: 12px; border: 1px solid #b45309; color: #92400e; border-radius: 20px; padding: 2px 10px">changes not saved yet</span>
+    <button style="background: #fff; border: 1px solid #d6d3cb; border-radius: 7px; padding: 6px 12px; min-height: 36px">Save now</button>
+    <button style="background: #fff; border: 1px solid #d6d3cb; border-radius: 7px; padding: 6px 12px; min-height: 36px">Revert</button>
+  </header>
+  <div style="display: flex; flex-wrap: wrap; gap: 20px; max-width: 1320px; margin: 0 auto; padding: 20px 20px 60px; box-sizing: border-box">
+    <nav aria-label="Sections" style="flex: 1 1 200px; max-width: 240px; display: flex; flex-direction: column; gap: 4px">
+      <template data-for="nav" data-as="n">
+        <button onClick="{{n.go}}" style="text-align: left; border: 0; border-radius: 8px; padding: 9px 12px; min-height: 40px; display: flex; justify-content: space-between; align-items: center; gap: 8px; background: {{n.bg}}; color: {{n.fg}}; font-weight: {{n.fw}}">
+          <span>{{n.label}}</span>
+          <span style="font-size: 11px; color: {{n.tagFg}}">{{n.tag}}</span>
+        </button>
+      </template>
+      <div style="margin-top: 14px; padding: 12px; border: 1px dashed #d6d3cb; border-radius: 8px; font-size: 12px; color: #5f5e5a; line-height: 1.5">
+        <div style="font-weight: 600; color: #1d1d1b; margin-bottom: 4px">Tags</div>
+        <div><span style="color: #15803d; font-weight: 600">now</span> in firmware 0.8</div>
+        <div><span style="color: #b45309; font-weight: 600">0.9</span> next</div>
+        <div><span style="color: #6d28d9; font-weight: 600">later</span> after 1.0</div>
+      </div>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+      <template data-if="isLive">
+        <section style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
+          <h2 style="margin: 0 0 4px; font-size: 18px">Pedals now</h2>
+          <p style="margin: 0 0 14px; color: #5f5e5a; font-size: 14px">The box's inputs live. In this demo the sliders and buttons stand in for your feet: move them and the log shows what the lines of layer {{layerName}} send.</p>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px">
+            <template data-for="pedals" data-as="p">
+              <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 10px 12px">
+                <div style="font-size: 12px; color: #5f5e5a">{{p.label}} · expression</div>
+                <div style="font-weight: 600; font-family: ui-monospace, Menlo, monospace">{{p.name}}</div>
+                <label style="display: block; font-size: 12px; color: #5f5e5a; margin-top: 6px">Position {{p.v}}
+                  <input type="range" min="0" max="127" value="{{p.v}}" onInput="{{p.move}}">
+                </label>
+              </div>
+            </template>
+            <template data-for="switches" data-as="s">
+              <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 10px 12px">
+                <div style="font-size: 12px; color: #5f5e5a">{{s.label}} · switch</div>
+                <div style="font-weight: 600; font-family: ui-monospace, Menlo, monospace">{{s.name}}</div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px">
+                  <button onClick="{{s.tap}}" style="background: #fff; border: 1px solid #d6d3cb; border-radius: 6px; padding: 4px 10px; min-height: 36px">Tap</button>
+                  <button onClick="{{s.long}}" style="background: #fff; border: 1px solid #d6d3cb; border-radius: 6px; padding: 4px 10px; min-height: 36px">Long press</button>
+                </div>
+              </div>
+            </template>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px">
+            <button onClick="{{sendAll}}" style="background: #2563eb; color: #fff; border: 0; border-radius: 7px; padding: 6px 14px; min-height: 40px">Send all states now</button>
+            <span style="font-size: 13px; color: #5f5e5a">Every pedal position and switch state of layer {{layerName}}, so the DAW matches the box. Also: Menu › MIDI › Send all, the action "Send all states" on any line, and by itself when USB connects or the layer changes (setting).</span>
+          </div>
+          <h3 style="margin: 18px 0 6px; font-size: 14px">Sent (newest first)</h3>
+          <div style="font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: #f6f5f2; border-radius: 8px; padding: 10px 12px; min-height: 120px">
+            <template data-if="noLog"><div style="color: #5f5e5a">Move a slider or press Tap.</div></template>
+            <template data-for="log" data-as="m"><div>{{m}}</div></template>
+          </div>
+        </section>
+      </template>
+
+      <template data-if="isInputs">
+        <section style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
+          <h2 style="margin: 0 0 4px; font-size: 18px">Inputs</h2>
+          <p style="margin: 0 0 12px; color: #5f5e5a; font-size: 14px">Each input: a name, what the box knows about the pedal or switch, and its lines (what it sends). Editing layer {{layerName}}.</p>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 16px">
+            <template data-for="jackGroups" data-as="g">
+              <div style="border: 1px solid {{g.bd}}; border-radius: 10px; padding: 8px 10px; background: {{g.bgc}}">
+                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px"><span style="font-weight: 600">{{g.title}}</span><span style="font-size: 12px; color: #5f5e5a">{{g.plugged}}</span></div>
+                <div style="display: flex; flex-direction: column; gap: 4px">
+                  <template data-for="g.items" data-as="t">
+                    <button onClick="{{t.pick}}" style="text-align: left; border: 1px solid {{t.bd}}; background: {{t.bg}}; color: {{t.fg}}; border-radius: 6px; padding: 3px 8px; min-height: 34px; font-size: 13px; display: flex; justify-content: space-between; gap: 6px"><span>{{t.role}}</span><span style="font-family: ui-monospace, Menlo, monospace">{{t.name}}</span></button>
+                  </template>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px">
+            <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px">
+              <div style="font-size: 12px; color: #5f5e5a; margin-bottom: 4px">Name <span style="color: #15803d">now</span></div>
+              <input type="text" value="{{cur.name}}" onChange="{{setName}}" placeholder="default" aria-label="Name" maxlength="10" style="width: 100%; font-family: ui-monospace, Menlo, monospace">
+              <div style="font-size: 12px; color: #5f5e5a; margin-top: 6px">Shown big in the stage view and on the main page. Per layer later, so the screen says what the pedal does now.</div>
+            </div>
+            <template data-if="cur.isPedal">
+              <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px">
+                <div style="font-size: 12px; color: #5f5e5a; margin-bottom: 6px">The pedal itself <span style="color: #15803d">now</span> · same in every layer</div>
+                <div style="display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px">
+                  <span style="color: #5f5e5a">Plugged in</span><span>expression pedal (TRS)</span>
+                  <span style="color: #5f5e5a">Wiring</span><span>wiper on ring, detected</span>
+                  <span style="color: #5f5e5a">Range</span><span>raw 112 – 3980, learned while playing</span>
+                  <span style="color: #5f5e5a">Calibration</span><span>auto · <a href="#forget">Forget</a></span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; margin-top: 6px"><label for="inv">Pedal reads backwards</label><select id="inv"><option>no</option><option>yes</option></select></div>
+                <div style="font-size: 12px; color: #5f5e5a">This only corrects the hardware, for every line. Curve and range are set per line.</div>
+              </div>
+            </template>
+            <template data-if="cur.isSwitch">
+              <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px">
+                <div style="font-size: 12px; color: #5f5e5a; margin-bottom: 6px">The switch itself <span style="color: #15803d">now</span> · same in every layer</div>
+                <div style="display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px">
+                  <span style="color: #5f5e5a">Plugged in</span><span>dual footswitch (TRS)</span>
+                  <span style="color: #5f5e5a">This contact</span><span>{{cur.contact}}, normally open, detected</span>
+                  <span style="color: #5f5e5a">Now</span><span>released</span>
+                </div>
+                <div style="font-size: 12px; color: #5f5e5a; margin-top: 6px">Normally open / closed and TS plugs are found by the box. Momentary or toggle is chosen per line: "held: on / off" or "CC toggle".</div>
+              </div>
+            </template>
+            <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px">
+              <div style="font-size: 12px; color: #5f5e5a; margin-bottom: 4px">Start from a template <span style="color: #15803d">now</span></div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                <template data-for="templates" data-as="tp">
+                  <button onClick="{{tp.apply}}" style="background: #fff; border: 1px solid #d6d3cb; border-radius: 6px; padding: 4px 10px; min-height: 36px; font-size: 13px">{{tp.label}}</button>
+                </template>
+              </div>
+              <div style="font-size: 12px; color: #5f5e5a; margin-top: 6px">The box menu (Menu › Lines) offers the same templates. Its Curve and Toggle items edit line 1.</div>
+            </div>
+          </div>
+
+          <h3 style="margin: 0 0 4px; font-size: 15px">Lines of {{cur.label}} · layer {{layerName}}</h3>
+          <template data-if="inherited">
+            <p style="margin: 0 0 8px; font-size: 13px; background: #eef4ff; border-radius: 6px; padding: 6px 10px">These lines come from layer {{parentName}}. Change one and this input gets its own lines in {{layerName}}.</p>
+          </template>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 8px">
+            <p style="margin: 0; font-size: 13px; color: #5f5e5a; flex: 1 1 320px">When the event happens, the line does its action, after its delay. All lines on the same event fire, top to bottom.</p>
+            <button onClick="{{openHelp}}" style="background: #fff; border: 1px solid #2563eb; color: #1d4ed8; border-radius: 20px; padding: 4px 12px; min-height: 36px; font-size: 13px">When does each event happen?</button>
+          </div>
+          <template data-if="showHelp">
+            <div role="dialog" aria-label="When events happen" style="border: 1px solid #2563eb; background: #f3f7ff; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px"><b>When each event happens ({{cur.kind}})</b><button onClick="{{closeHelp}}" aria-label="Close" style="background: #fff; border: 1px solid #d6d3cb; border-radius: 6px; min-height: 32px; padding: 2px 10px">Close</button></div>
+              <template data-for="help" data-as="h">
+                <div style="display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 10px; padding: 4px 0; border-top: 1px solid #dbe5f8; font-size: 13px"><b>{{h.name}}</b><span>{{h.text}}</span></div>
+              </template>
+            </div>
+          </template>
+          <div style="overflow-x: auto">
+            <table>
+              <thead><tr><th>#</th><th>When</th><th>Do</th><th>CC / no.</th><th>Value(s)</th><th>Curve</th><th>Channel</th><th>Output <span style="color: #6d28d9">later</span></th><th>At / zone</th><th>Delay <span style="color: #b45309">0.9</span></th></tr></thead>
+              <tbody>
+                <template data-for="curLines" data-as="l">
+                  <tr>
+                    <td style="color: #5f5e5a">{{l.n}}</td>
+                    <td><select aria-label="Event" value="{{l.ev}}" onChange="{{l.setEv}}"><template data-for="l.evOpts" data-as="o"><option value="{{o.v}}">{{o.t}}</option></template></select></td>
+                    <td><select aria-label="Action" value="{{l.ac}}" onChange="{{l.setAc}}"><template data-for="acOpts" data-as="o"><option value="{{o.v}}">{{o.t}}</option></template></select></td>
+                    <td><input type="number" aria-label="Number" min="0" max="127" value="{{l.num}}" onChange="{{l.setNum}}" style="width: 4.5em"></td>
+                    <td style="white-space: nowrap"><template data-if="l.isClock"><select aria-label="Clock" value="{{l.clock}}" onChange="{{l.setClock}}"><template data-for="clockOpts" data-as="o"><option value="{{o}}">{{o}}</option></template></select> </template><input type="number" aria-label="First value" min="0" max="300" value="{{l.a}}" onChange="{{l.setA}}" style="width: 4.2em"><template data-if="l.two"> <span style="color: #5f5e5a">{{l.sep}}</span> <input type="number" aria-label="Second value" min="0" max="127" value="{{l.b}}" onChange="{{l.setB}}" style="width: 4.2em"></template></td>
+                    <td><template data-if="l.isCont"><select aria-label="Curve" value="{{l.curve}}" onChange="{{l.setCurve}}"><option value="linear">linear</option><option value="soft heel">soft heel</option><option value="soft toe">soft toe</option><option value="soft ends">soft ends</option><option value="soft middle">soft middle</option><option value="steps">steps…</option><option value="custom">custom… (later)</option></select></template></td>
+                    <td><select aria-label="Channel" value="{{l.ch}}" onChange="{{l.setCh}}"><option value="0">global</option><option value="1">1</option><option value="2">2</option><option value="5">5</option><option value="10">10</option><option value="16">16</option></select></td>
+                    <td><select aria-label="Output"><option>routing</option><option>USB 1</option><option>TRS</option><option>network 1</option><option>all</option></select></td>
+                    <td style="white-space: nowrap"><template data-if="l.hasAt"><input type="number" aria-label="At value" min="0" max="127" value="{{l.at}}" onChange="{{l.setAt}}" style="width: 4.2em"></template><template data-if="l.hasZone"> – <input type="number" aria-label="Zone end" min="0" max="127" value="{{l.at2}}" onChange="{{l.setAt2}}" style="width: 4.2em"></template></td>
+                    <td><input type="number" aria-label="Delay in ms" min="0" max="5000" step="10" value="{{l.delay}}" onChange="{{l.setDelay}}" style="width: 5em"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap">
+            <button onClick="{{addLine}}" style="background: #fff; border: 1px solid #d6d3cb; border-radius: 6px; padding: 4px 12px; min-height: 36px">+ Add line ({{freeLines}} left)</button>
+            <span style="font-size: 13px; color: #5f5e5a; align-self: center">Items marked 0.9 / later are shown so the goal is clear; they don't work yet.</span>
+          </div>
+        </section>
+      </template>
+
+      <template data-if="isLayers">
+        <section style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
+          <h2 style="margin: 0 0 4px; font-size: 18px">Layers <span style="font-size: 13px; color: #b45309">0.9</span></h2>
+          <p style="margin: 0 0 12px; color: #5f5e5a; font-size: 14px">Up to 8 complete sets of lines. A line with the action "Layer" switches while you play. A layer can be based on another: everything you don't change comes from there, switch states too.</p>
+          <div style="display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap">
+            <template data-for="layers" data-as="ly">
+              <button onClick="{{ly.pick}}" style="border: 1px solid {{ly.bd}}; background: {{ly.bg}}; color: {{ly.fg}}; border-radius: 20px; padding: 4px 14px; min-height: 36px">{{ly.full}}</button>
+            </template>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px">
+            <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px">
+              <div style="font-weight: 600; margin-bottom: 6px">Layer {{layerName}}</div>
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px"><label for="base">Based on</label>
+                <select id="base" value="{{parentVal}}" onChange="{{setParent}}"><option value="-1">nothing (own lines)</option><template data-for="parentOpts" data-as="po"><option value="{{po.i}}">{{po.full}}</option></template></select></div>
+              <div style="font-size: 12px; color: #5f5e5a">Changing a line in the base layer changes it here too, unless this layer has its own.</div>
+            </div>
+            <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px"><div style="font-weight: 600">Switching</div><div style="font-size: 14px; color: #5f5e5a">e.g. SW1 tip: tap = next layer, long press = back to A; or one switch per layer. Shown as a letter on the main page and in the stage view.</div></div>
+            <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px"><div style="font-weight: 600">Pedals after a change</div><div style="font-size: 14px; color: #5f5e5a">jump to the pedal position, or wait until the pedal passes the old value (pick-up)</div></div>
+          </div>
+          <div style="overflow-x: auto">
+            <table>
+              <thead><tr><th>Input</th><th>Lines in {{layerName}}</th><th>Switch state (toggles)</th></tr></thead>
+              <tbody>
+                <template data-for="layerRows" data-as="r">
+                  <tr><td>{{r.label}}</td><td>{{r.lines}}</td><td style="color: #5f5e5a">{{r.state}}</td></tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <p style="margin: 10px 0 0; font-size: 13px; color: #5f5e5a">Switch states: an input that takes its lines from the base layer also shares its toggle state, so a looper that's on stays on when you change layer. An input with its own lines can still choose "share state with {{parentNameOr}}". Toggle groups (one on, the others off, as in a radio button) <span style="color: #6d28d9">later</span>.</p>
+        </section>
+      </template>
+
+      <template data-if="isGens">
+        <section style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
+          <h2 style="margin: 0 0 4px; font-size: 18px">Generators <span style="font-size: 13px; color: #b45309">0.9</span></h2>
+          <p style="margin: 0 0 12px; color: #5f5e5a; font-size: 14px">Values the box makes by itself: LFO, random, lists, counters. 16 generators, any type. Lines start, stop, step or reset them. A generator cycles, or plays once or a set number of times.</p>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start">
+            <div>
+              <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px">
+                <label style="display: flex; gap: 6px; align-items: center">Shape <select value="{{genShape}}" onChange="{{setShape}}"><option value="sine">sine</option><option value="triangle">triangle</option><option value="saw">saw up</option><option value="square">square</option><option disabled>more shapes later</option></select></label>
+                <label style="display: flex; gap: 6px; align-items: center">Resolution <select value="{{genSteps}}" onChange="{{setSteps}}"><option value="0">smooth</option><option value="64">64 steps</option><option value="32">32 steps</option><option value="16">16 steps</option><option value="8">8 steps</option><option value="4">4 steps</option></select></label>
+                <label style="display: flex; gap: 6px; align-items: center">Plays <select><option>cycling</option><option>once</option><option>2 times</option><option>4 times</option><option>n times…</option></select></label>
+              </div>
+              <svg viewBox="0 0 320 140" role="img" aria-label="Generator shape preview" style="width: 100%; background: #f6f5f2; border-radius: 8px; display: block">
+                <polyline points="{{genPts}}" fill="none" stroke="#2563eb" stroke-width="2.5"></polyline>
+              </svg>
+            </div>
+            <div style="font-size: 14px; display: flex; flex-direction: column; gap: 8px">
+              <div><b>Smooth:</b> driven by time, a new value every 10 ms (100 per second) with the full CC resolution: 128 values, later 14-bit (16384) for pitch bend / NRPN. Only changes are sent.</div>
+              <div><b>Steps:</b> 64, 32, 16, 8 or 4 per cycle, a sound of its own (stepped filter, sample & hold), and the natural choice when a switch drives it: one step per tap.</div>
+              <div><b>Driven by:</b> time (free or synced to tap tempo / clock), a switch (one step per tap), or a pedal (the pedal scrubs through the shape).</div>
+              <div><b>Same idea for curves:</b> a line's curve can be "steps" too, so a pedal moves in 4, 8 or 16 even steps.</div>
+            </div>
+          </div>
+          <table style="margin-top: 14px">
+            <thead><tr><th>Generator</th><th>Shape</th><th>Driven by</th><th>Sends</th><th>Glide</th></tr></thead>
+            <tbody>
+              <tr><td>G1</td><td>sine, smooth</td><td>time, 1 bar at tap tempo</td><td>CC 74, 20–100</td><td>off</td></tr>
+              <tr><td>G2</td><td>random walk ±10, 16 steps</td><td>SW1 ring: one step per tap</td><td>CC 71, 0–127</td><td>120 ms</td></tr>
+              <tr><td>G3</td><td>list: 1, 5, 8, 12 (up to 32 values)</td><td>P2 tip: next · long press: reset</td><td>program change</td><td>–</td></tr>
+              <tr><td>G4</td><td>saw down, smooth, plays once</td><td>SW1 tip long press: start</td><td>CC 7, 127 → 0 in 4 bars (fade out)</td><td>–</td></tr>
+            </tbody>
+          </table>
+        </section>
+      </template>
+
+      <template data-if="isMidi">
+        <section style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
+          <h2 style="margin: 0 0 10px; font-size: 18px">MIDI</h2>
+          <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 14px">
+            <label style="display: flex; gap: 8px; align-items: center">Global channel <span style="color: #15803d; font-size: 12px">now</span> <select><option>1</option><option>2</option></select></label>
+            <label style="display: flex; gap: 8px; align-items: center">Clock <span style="color: #b45309; font-size: 12px">0.9</span> <select><option>off</option><option>internal: 120 BPM (tap tempo)</option><option>follow incoming (USB 1)</option></select></label>
+            <label style="display: flex; gap: 8px; align-items: center">Send clock to <select><option>USB 1 + TRS</option><option>routing</option></select></label>
+            <label style="display: flex; gap: 8px; align-items: center">Ports <span style="color: #b45309; font-size: 12px">0.9</span> <select value="{{portCount}}" onChange="{{setPorts}}"><option value="2">2 USB + 2 network</option><option value="4">4 USB + 4 network</option></select></label>
+          </div>
+          <h3 style="margin: 0 0 6px; font-size: 15px">Port names <span style="color: #b45309; font-size: 12px">0.9</span></h3>
+          <p style="margin: 0 0 8px; font-size: 13px; color: #5f5e5a">How the ports show up on the computer. Any name; the box adds nothing. USB names change after the box reconnects; network names at once.</p>
+          <div style="overflow-x: auto; margin-bottom: 16px">
+            <table>
+              <thead><tr><th>Port</th><th>USB name</th><th>Network session name</th><th>Used for</th></tr></thead>
+              <tbody>
+                <template data-for="ports" data-as="pt">
+                  <tr><td>{{pt.n}}</td><td><input type="text" aria-label="USB name" value="{{pt.usb}}" style="width: 12em"></td><td><input type="text" aria-label="Network name" value="{{pt.net}}" style="width: 14em"></td><td style="color: #5f5e5a">{{pt.use}}</td></tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <h3 style="margin: 0 0 6px; font-size: 15px">Routing <span style="color: #15803d; font-size: 12px">now</span> · filters <span style="color: #6d28d9; font-size: 12px">later</span></h3>
+          <p style="margin: 0 0 8px; font-size: 13px; color: #5f5e5a">The box's own grid (Menu › MIDI › Routing) shows ports 1 and 2; ports 3 and 4 are set here.</p>
+          <div style="overflow-x: auto">
+            <table>
+              <thead><tr><th>From \ To</th><template data-for="dests" data-as="d"><th style="text-align: center">{{d}}</th></template><th>Filter</th></tr></thead>
+              <tbody>
+                <template data-for="matrix" data-as="row">
+                  <tr><td>{{row.label}}</td>
+                    <template data-for="row.cells" data-as="c"><td style="text-align: center"><template data-if="c.self"><span style="color: #8a8984">/</span></template><template data-if="c.can"><input type="checkbox" aria-label="{{c.aria}}" checked="{{c.on}}" onChange="{{c.flip}}"></template></td></template>
+                    <td style="color: #5f5e5a; white-space: nowrap">all</td></tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
+      <template data-if="isCurves">
+        <section style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
+          <h2 style="margin: 0 0 4px; font-size: 18px">Curves</h2>
+          <p style="margin: 0 0 12px; color: #5f5e5a; font-size: 14px">Fixed curves <span style="color: #15803d">now</span>, in steps <span style="color: #b45309">0.9</span>, drawn by hand <span style="color: #6d28d9">later</span>: 5–8 points, any continuous line can use them. Dead zones, steps and log-taper volume curves are possible.</p>
+          <svg viewBox="0 0 300 200" role="img" aria-label="A custom curve with a flat part in the middle" style="width: 100%; max-width: 420px; background: #f6f5f2; border-radius: 8px">
+            <polyline points="20,180 80,120 130,100 170,100 230,50 280,20" fill="none" stroke="#2563eb" stroke-width="3"></polyline>
+            <circle cx="20" cy="180" r="5" fill="#2563eb"></circle><circle cx="80" cy="120" r="5" fill="#2563eb"></circle><circle cx="130" cy="100" r="5" fill="#2563eb"></circle><circle cx="170" cy="100" r="5" fill="#2563eb"></circle><circle cx="230" cy="50" r="5" fill="#2563eb"></circle><circle cx="280" cy="20" r="5" fill="#2563eb"></circle>
+          </svg>
+        </section>
+      </template>
+
+      <template data-if="isSettings">
+        <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+          <div style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
+            <h2 style="margin: 0 0 8px; font-size: 18px">Display</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Flip display</span><select><option>off</option></select></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Stage view</span><select><option>on</option></select></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Screen off after</span><select><option>never</option></select></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Brightness</span><select><option>medium</option></select></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Start page</span><select><option>main</option></select></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Startup name <span style="color: #6d28d9; font-size: 12px">later</span></span><input type="text" value="SETT" aria-label="Startup name" style="width: 7em"></div>
+          </div>
+          <div style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
+            <h2 style="margin: 0 0 8px; font-size: 18px">Box</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>USB power</span><select><option>auto</option></select></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Long press after</span><span><input type="number" value="600" aria-label="Long press in ms" style="width: 5em"> ms</span></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Device number (SysEx)</span><input type="number" value="0" aria-label="Device number" style="width: 4em"></div>
+            <div style="font-size: 13px; color: #5f5e5a; margin-top: 6px">Board E6614104031BB318 · firmware 0.8.0</div>
+          </div>
+          <div style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
+            <h2 style="margin: 0 0 8px; font-size: 18px">Network</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Network</span><select><option>on</option></select></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Reconnect to computers</span><select><option>on</option></select></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Address</span><span style="color: #5f5e5a">192.168.1.43 (automatic)</span></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Name on the network</span><span style="font-family: ui-monospace, Menlo, monospace">sett-b318.local</span></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Fixed address <span style="color: #6d28d9; font-size: 12px">later</span></span><select><option>off</option></select></div>
+            <div style="font-size: 13px; color: #5f5e5a; margin-top: 6px">Session names: MIDI › Port names.</div>
+          </div>
+        </section>
+      </template>
+
+      <template data-if="isBackup">
+        <section style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
+          <h2 style="margin: 0 0 10px; font-size: 18px">Profiles, backup, firmware</h2>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px">
+            <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px"><div style="font-weight: 600">Backup / restore <span style="color: #15803d; font-size: 12px">now</span></div><div style="font-size: 14px; color: #5f5e5a">Everything incl. calibrations, lines and layers to a .sett file, and back.</div></div>
+            <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px"><div style="font-weight: 600">Profiles <span style="color: #6d28d9; font-size: 12px">later</span></div><div style="font-size: 14px; color: #5f5e5a">Whole setups: "Ableton", "Logic", "Page turner", "Live set". Export / import to share.</div></div>
+            <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px"><div style="font-weight: 600">Firmware update <span style="color: #15803d; font-size: 12px">now</span></div><div style="font-size: 14px; color: #5f5e5a">Reboot into update mode, copy the .uf2. Later: straight from this page.</div></div>
+            <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px"><div style="font-weight: 600">Self-test <span style="color: #b45309; font-size: 12px">1.0</span></div><div style="font-size: 14px; color: #5f5e5a">Checks jacks, LEDs, buttons, display and MIDI, e.g. after building or repairing a box.</div></div>
+          </div>
+        </section>
+      </template>
+
+    </main>
+  </div>
+</div>
+</template>
+<script>
+
+class DCLogic {
+  constructor(props) { this.props = props || {}; this.state = {}; }
+  setState(u) { const p = typeof u === 'function' ? u(this.state) : u; this.state = Object.assign({}, this.state, p); scheduleRender(); }
+  forceUpdate() { scheduleRender(); }
+}
+let comp, tpl, root, pending = false;
+function scheduleRender() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; render(); }); } }
+function look(path, scope) {
+  path = path.trim();
+  if (path === 'true') return true; if (path === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(path)) return +path;
+  const parts = path.split('.'); let v = parts[0] in scope ? scope[parts[0]] : undefined;
+  for (let i = 1; i < parts.length && v != null; i++) v = v[parts[i]];
+  return v;
+}
+const HOLE = /\{\{\s*([\w.$-]+)\s*\}\}/g;
+function interp(s, scope) { return s.replace(HOLE, (m, p) => { const v = look(p, scope); return v == null ? '' : String(v); }); }
+const EVENTS = { onclick: 'click', onchange: 'change', oninput: 'input' };
+function build(node, scope, out) {
+  if (node.nodeType === 3) { out.appendChild(document.createTextNode(interp(node.nodeValue, scope))); return; }
+  if (node.nodeType !== 1) return;
+  if (node.tagName === 'TEMPLATE') {
+    if (node.dataset.for) {
+      const list = look(node.dataset.for, scope) || [];
+      list.forEach((item, i) => { const sc = Object.assign({}, scope, { [node.dataset.as]: item, $index: i }); node.content.childNodes.forEach(c => build(c, sc, out)); });
+    } else if (look(node.dataset.if, scope)) node.content.childNodes.forEach(c => build(c, scope, out));
+    return;
+  }
+  const el = document.createElement(node.tagName.toLowerCase() === 'svg' ? 'svg' : node.tagName);
+  const isSvg = node.namespaceURI === 'http://www.w3.org/2000/svg';
+  const e2 = isSvg ? document.createElementNS('http://www.w3.org/2000/svg', node.localName) : el;
+  const props = {}; e2._h = {};
+  for (const a of node.attributes) {
+    const whole = a.value.match(/^\{\{\s*([\w.$-]+)\s*\}\}$/);
+    const name = a.name;
+    if (EVENTS[name]) { const f = whole ? look(whole[1], scope) : null; if (f) e2._h[EVENTS[name]] = f; continue; }
+    const v = whole ? look(whole[1], scope) : interp(a.value, scope);
+    if (name === 'value' || name === 'checked') { props[name] = v; if (name === 'value') e2.setAttribute('value', v == null ? '' : v); continue; }
+    if (v === false || v == null) continue;
+    e2.setAttribute(name, v === true ? '' : v);
+  }
+  for (const c of node.childNodes) build(c, scope, e2);
+  e2._props = props;
+  out.appendChild(e2);
+}
+function applyProps(el) {
+  const p = el._props || {};
+  if ('value' in p && el.value !== String(p.value) && document.activeElement !== el) el.value = p.value == null ? '' : p.value;
+  if ('checked' in p) el.checked = !!p.checked;
+  for (const t of Object.keys(el._h || {})) if (!(el._ls || (el._ls = new Set())).has(t)) { el._ls.add(t); el.addEventListener(t, e => el._h[t] && el._h[t](e)); }
+}
+function morph(a, b) {   // make a look like b, keeping a's nodes where the tags match (inputs keep focus / drag)
+  const ac = Array.from(a.childNodes), bc = Array.from(b.childNodes);
+  for (let i = 0; i < bc.length; i++) {
+    const x = ac[i], y = bc[i];
+    if (!x) { a.appendChild(y); fix(y); continue; }
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { a.replaceChild(y, x); fix(y); continue; }
+    if (x.nodeType === 3) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
+    for (const at of Array.from(x.attributes)) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+    for (const at of Array.from(y.attributes)) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+    x._h = y._h; x._props = y._props;
+    morph(x, y);
+    applyProps(x);
+  }
+  for (let i = ac.length - 1; i >= bc.length; i--) a.removeChild(ac[i]);
+}
+function fix(n) { if (n.nodeType !== 1) return; n.querySelectorAll('*').forEach(applyProps); applyProps(n); }
+function render() {
+  const vals = comp.renderVals();
+  const frag = document.createElement('div');
+  tpl.content.childNodes.forEach(c => build(c, vals, frag));
+  morph(root, frag);
+}
+window.addEventListener('DOMContentLoaded', () => {
+  tpl = document.getElementById('tpl'); root = document.getElementById('app');
+  comp = new Component({}); render();
+});
+
+
+const LABELS = ['P1 expression','P2 expression','P3 expression','P4 expression','P1 tip','P1 ring','P2 tip','P2 ring','P3 tip','P3 ring','P4 tip','P4 ring','SW1 tip','SW1 ring'];
+const PEDAL_EV = [['cont','continuous'],['toe','toe down'],['leavetoe','leave toe'],['heel','heel down'],['leaveheel','leave heel'],['up','passes a value ↑'],['down','passes a value ↓'],['movup','starts moving up (0.9)'],['movdown','starts moving down (0.9)'],['stop','stops moving (0.9)'],['zonein','enters zone (0.9)'],['zoneout','leaves zone (0.9)']];
+const SW_EV = [['hold','held: on / off'],['press','press'],['release','release'],['tap','tap release'],['long','long press'],['longrel','long-press release'],['dtap','double-tap release (0.9)']];
+const CLOCK_MODES = ['start', 'stop', 'start / stop', 'continue', 'tap tempo', 'set tempo (BPM)'];
+const HELP = [
+  ['held: on / off', 'switch', 'Sends a when the switch goes down and b when it comes up: a momentary switch.'],
+  ['press', 'switch', 'The moment the switch goes down, every time. Never waits.'],
+  ['release', 'switch', 'The moment the switch comes up, every time, also after a long press.'],
+  ['tap release', 'switch', 'On release, but only after a short press (shorter than the long-press time, 600 ms). Never after a long press. With a double tap programmed on the same switch it waits the double-tap time to be sure.'],
+  ['long press', 'switch', 'While the switch is still down, as soon as it has been held for the long-press time.'],
+  ['long-press release', 'switch', 'On release after a long press.'],
+  ['double-tap release (0.9)', 'switch', 'On the release of a second short tap within the double-tap time (default 300 ms).'],
+  ['continuous', 'pedal', 'Every change of the pedal: value goes from a (heel) to b (toe) along the line\'s curve. b smaller than a reverses it.'],
+  ['toe down / leave toe', 'pedal', 'Past 97 % of the travel / back below 90 %. The gap stops it chattering.'],
+  ['heel down / leave heel', 'pedal', 'Below 3 % / back above 10 %.'],
+  ['passes a value ↑ / ↓', 'pedal', 'When the pedal crosses the value in "At" going up / going down (2 steps of hysteresis).'],
+  ['starts moving up / down (0.9)', 'pedal', 'The first movement after rest, or a change of direction: e.g. switch an effect on when the pedal is touched.'],
+  ['stops moving (0.9)', 'pedal', 'No movement for a set time (e.g. 300 ms): commit a value, send a program change.'],
+  ['enters zone / leaves zone (0.9)', 'pedal', 'The travel between the two "At" values is a zone: one line when the pedal comes in, another when it goes out.'],
+  ['Values', 'all', 'a and b are what the action sends: one value (a), on / off (a / b), a range (a → b), or a then b (CC pulse, ~50 ms apart). Delay: the line fires that long after its event.']
+];
+const ACTIONS = [['cc','CC'],['ccpulse','CC pulse (a, then b)'],['cctog','CC toggle'],['clock','MIDI clock… (0.9)'],['sendall','Send all states (0.9)'],['note','Note (0.9)'],['pc','Program change (0.9)'],['layer','Layer (0.9)'],['gen','Generator (0.9)'],['tempo','Tap tempo (0.9)'],['transport','Transport (later)'],['key','Keystroke (later)'],['sysex','SysEx (later)']];
+const NAV = [['live','Pedals now','now'],['inputs','Inputs & lines','now'],['layers','Layers','0.9'],['gens','Generators','0.9'],['midi','MIDI, ports & routing','now'],['curves','Curves','0.9'],['settings','Settings','now'],['backup','Profiles & backup','']];
+const TAGC = { 'now': '#15803d', '0.9': '#b45309', 'later': '#6d28d9', '': '#5f5e5a' };
+const LNAMES = ['Verse', 'Chorus', 'Solo', '', '', '', '', ''];
+function L(ev, ac, num, a, b, extra) { return Object.assign({ ev, ac, num, a, b, curve: 'linear', ch: 0, delay: 0 }, extra || {}); }
+function std(i) { const pedal = i < 4, cc = pedal ? 21 + i : (i < 12 ? 38 + i : 28 + i); return pedal ? [L('cont', 'cc', cc, 0, 127)] : [L('hold', 'cc', cc, 127, 0)]; }
+function startLayers() {
+  const A = LABELS.map((x, i) => std(i));
+  A[0] = [L('cont', 'cc', 21, 0, 127, { curve: 'soft heel' }), L('heel', 'cc', 102, 0, 0), L('leaveheel', 'cc', 102, 127, 0)];
+  A[1] = [L('cont', 'cc', 22, 0, 127), L('cont', 'cc', 104, 127, 0)];
+  A[12] = [L('tap', 'ccpulse', 40, 127, 0), L('long', 'cc', 118, 127, 0), L('longrel', 'cc', 118, 0, 0), L('long', 'cc', 85, 127, 0, { delay: 500 })];
+  A[13] = [L('press', 'cctog', 41, 127, 0)];
+  const B = LABELS.map(() => null); B[0] = [L('cont', 'cc', 11, 40, 127, { curve: 'soft toe' })];
+  const C = LABELS.map(() => null); C[0] = [L('cont', 'cc', 1, 0, 127, { curve: 'steps' })];
+  const rest = [3, 4, 5, 6, 7].map(() => LABELS.map(() => null));
+  return [{ parent: -1, lines: A }, { parent: 0, lines: B }, { parent: 1, lines: C }].concat(rest.map(l => ({ parent: 0, lines: l })));
+}
+function curveOf(c, x) {
+  if (c === 'soft heel') return x * x;
+  if (c === 'soft toe') return 1 - (1 - x) * (1 - x);
+  if (c === 'soft ends') return x * x * (3 - 2 * x);
+  if (c === 'soft middle') return 0.5 + 4 * Math.pow(x - 0.5, 3);
+  if (c === 'steps') return Math.min(1, Math.floor(x * 8) / 7);
+  return x;
+}
+function shape(s, x) {
+  if (s === 'triangle') return x < 0.5 ? 2 * x : 2 - 2 * x;
+  if (s === 'saw') return x;
+  if (s === 'square') return x < 0.5 ? 1 : 0;
+  return 0.5 - 0.5 * Math.cos(2 * Math.PI * x);
+}
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { section: 'live', sel: 0, layer: 0, L: startLayers(), names: ['FILTER', 'XFADE', '', '', '', '', '', '', '', '', '', '', 'NEXT', 'LOOP'],
+      pv: [64, 0, 0, 0], log: [], tog: {}, genShape: 'sine', genSteps: '0', portCount: '2',
+      routes: { 'Pedals>USB 1': 1, 'Pedals>Net 1': 1, 'USB 2>TRS OUT': 1, 'Net 2>TRS OUT': 1, 'TRS IN>USB 2': 1, 'TRS IN>Net 2': 1 } };
+    this.prevPv = [64, 0, 0, 0];
+  }
+  linesOf(layer, i) { let l = layer, guard = 0; while (l >= 0 && guard++ < 9) { const x = this.state.L[l].lines[i]; if (x) return { lines: x, from: l }; l = this.state.L[l].parent; } return { lines: std(i), from: 0 }; }
+  lname(i) { return String.fromCharCode(65 + i) + (LNAMES[i] ? ' · ' + LNAMES[i] : ''); }
+  send(msgs, src) { this.setState(s => ({ log: msgs.map(m => m + '   · ' + src).concat(s.log).slice(0, 10) })); }
+  fmt(l, v) { return 'ch ' + (l.ch || 1) + '  CC ' + l.num + ' = ' + v + (l.delay ? '  (' + l.delay + ' ms later)' : ''); }
+  src(i, extra) { const n = this.state.names[i]; return LABELS[i] + (n ? ' ' + n : '') + (extra ? ' ' + extra : '') + ' · layer ' + String.fromCharCode(65 + this.state.layer); }
+  movePedal(j, v) {
+    const old = this.prevPv[j]; this.prevPv[j] = v;
+    const out = [];
+    this.linesOf(this.state.layer, j).lines.forEach(l => {
+      if (l.ev === 'cont') out.push(this.fmt(l, Math.round(l.a + (l.b - l.a) * curveOf(l.curve, v / 127))));
+      if (l.ev === 'toe' && old < 124 && v >= 124) out.push(this.fmt(l, l.a));
+      if (l.ev === 'leavetoe' && old > 114 && v <= 114) out.push(this.fmt(l, l.a));
+      if (l.ev === 'heel' && old > 4 && v <= 4) out.push(this.fmt(l, l.a));
+      if (l.ev === 'leaveheel' && old < 13 && v >= 13) out.push(this.fmt(l, l.a));
+    });
+    const pv = this.state.pv.slice(); pv[j] = v; this.setState({ pv });
+    if (out.length) this.send(out, this.src(j));
+  }
+  pressSwitch(i, kind) {
+    const r = this.linesOf(this.state.layer, i); const out = []; const tog = Object.assign({}, this.state.tog);
+    const evs = kind === 'tap' ? ['hold:on', 'press', 'release', 'hold:off', 'tap'] : ['hold:on', 'press', 'long', 'release', 'hold:off', 'longrel'];
+    evs.forEach(e => r.lines.forEach((l, k) => {
+      if (e === 'hold:on' && l.ev === 'hold') out.push(this.fmt(l, l.a));
+      else if (e === 'hold:off' && l.ev === 'hold') out.push(this.fmt(l, l.b));
+      else if (l.ev === e) {
+        if (l.ac === 'cctog') { const key = r.from + ':' + i + ':' + k; tog[key] = !tog[key]; out.push(this.fmt(l, tog[key] ? l.a : l.b)); }
+        else if (l.ac === 'ccpulse') { out.push(this.fmt(l, l.a)); out.push(this.fmt(Object.assign({}, l, { delay: (l.delay || 0) + 50 }), l.b)); }
+        else out.push(this.fmt(l, l.a));
+      }
+    }));
+    this.setState({ tog });
+    if (out.length) this.send(out.reverse(), this.src(i, kind));
+  }
+  ownLines(i) { const r = this.linesOf(this.state.layer, i); return r.lines.map(x => Object.assign({}, x)); }
+  putLines(i, lines) {
+    const Ls = this.state.L.slice(); const ly = Object.assign({}, Ls[this.state.layer]); ly.lines = ly.lines.slice(); ly.lines[i] = lines; Ls[this.state.layer] = ly;
+    this.setState({ L: Ls });
+  }
+  editLine(k, field, value) { const lines = this.ownLines(this.state.sel); lines[k] = Object.assign({}, lines[k], { [field]: value }); this.putLines(this.state.sel, lines); }
+  template(name) {
+    const i = this.state.sel, pedal = i < 4;
+    const cc = pedal ? 21 + i : (i < 12 ? 38 + i : 28 + i), x = pedal ? 102 + 2 * i : 110 + (i - 4);
+    const T = {
+      'standard': std(i),
+      'heel off': [L('cont', 'cc', cc, 0, 127), L('heel', 'cc', x, 0, 0), L('leaveheel', 'cc', x, 127, 0)],
+      'toe switch': [L('cont', 'cc', cc, 0, 127), L('toe', 'cc', x + 1, 127, 0), L('leavetoe', 'cc', x + 1, 0, 0)],
+      'crossfade': [L('cont', 'cc', cc, 0, 127), L('cont', 'cc', x, 127, 0)],
+      'toggle': [L('press', 'cctog', cc, 127, 0)],
+      'tap / long': [L('tap', 'ccpulse', cc, 127, 0), L('long', 'cc', x, 127, 0), L('longrel', 'cc', x, 0, 0)],
+      'clear': []
+    };
+    this.putLines(i, T[name]);
+  }
+  renderVals() {
+    const s = this.state, i = s.sel, pedal = i < 4;
+    const r = this.linesOf(s.layer, i);
+    const parent = s.L[s.layer].parent;
+    const nav = NAV.map(([id, label, tag]) => ({ label, tag, tagFg: s.section === id ? '#dbe7ff' : TAGC[tag], go: () => this.setState({ section: id }),
+      bg: s.section === id ? '#2563eb' : 'transparent', fg: s.section === id ? '#ffffff' : '#1d1d1b', fw: s.section === id ? 600 : 400 }));
+    const layers = s.L.map((x, k) => ({ i: String(k), full: this.lname(k), pick: () => this.setState({ layer: k }),
+      bg: s.layer === k ? '#2563eb' : '#fff', fg: s.layer === k ? '#fff' : '#1d1d1b', bd: s.layer === k ? '#2563eb' : '#d6d3cb' }));
+    const evList = pedal ? PEDAL_EV : SW_EV;
+    const curLines = r.lines.map((l, k) => ({
+      n: k + 1, ev: l.ev, ac: l.ac, num: l.num, a: l.a, b: l.b, curve: l.curve, ch: String(l.ch), delay: l.delay,
+      isCont: l.ev === 'cont', isClock: l.ac === 'clock', clock: l.clock || 'start', setClock: e => this.editLine(k, 'clock', e.target.value), hasAt: ['up', 'down', 'zonein', 'zoneout'].indexOf(l.ev) >= 0, hasZone: l.ev === 'zonein' || l.ev === 'zoneout', at: l.at === undefined ? 64 : l.at, at2: l.at2 === undefined ? 96 : l.at2, setAt: e => this.editLine(k, 'at', +e.target.value), setAt2: e => this.editLine(k, 'at2', +e.target.value), two: l.ev === 'cont' || l.ev === 'hold' || l.ac === 'cctog' || l.ac === 'ccpulse', sep: l.ev === 'cont' ? '→' : l.ac === 'ccpulse' ? 'then' : '/',
+      evOpts: evList.map(([v, t]) => ({ v, t })),
+      setEv: e => this.editLine(k, 'ev', e.target.value), setAc: e => this.editLine(k, 'ac', e.target.value),
+      setNum: e => this.editLine(k, 'num', +e.target.value), setA: e => this.editLine(k, 'a', +e.target.value),
+      setB: e => this.editLine(k, 'b', +e.target.value), setCurve: e => this.editLine(k, 'curve', e.target.value),
+      setCh: e => this.editLine(k, 'ch', +e.target.value), setDelay: e => this.editLine(k, 'delay', +e.target.value)
+    }));
+    const n = +s.portCount;
+    const usbN = Array.from({ length: n }, (_, k) => 'USB ' + (k + 1)), netN = Array.from({ length: n }, (_, k) => 'Net ' + (k + 1));
+    const dests = usbN.concat(netN, ['TRS OUT']);
+    const srcs = ['Pedals'].concat(usbN, netN, ['TRS IN']);
+    const matrix = srcs.map(src => ({ label: src, cells: dests.map(d => {
+      const key = src + '>' + d, self = src === d || (src === 'TRS IN' && false);
+      return { self, can: !self, on: !!s.routes[key], aria: src + ' to ' + d, flip: () => this.setState(st => ({ routes: Object.assign({}, st.routes, { [key]: !st.routes[key] }) })) };
+    }) }));
+    const portNames = [['Sett', 'Sett B318', 'setup app + pedals'], ['Sett 2', 'Sett B318 2', 'TRS jacks (standard routes)'], ['Sett 3', 'Sett B318 3', 'free'], ['Sett 4', 'Sett B318 4', 'free']];
+    const steps = +s.genSteps, pts = [];
+    for (let k = 0; k <= 300; k++) { let x = k / 300; if (steps) x = Math.floor(x * steps) / steps; const y = shape(s.genShape, x); pts.push((10 + k) + ',' + (130 - y * 120).toFixed(1)); }
+    const layerRows = LABELS.map((lab, k) => {
+      const rr = this.linesOf(s.layer, k), own = rr.from === s.layer;
+      const sw = k >= 4, hasTog = rr.lines.some(x => x.ac === 'cctog');
+      return { label: lab + (s.names[k] ? ' · ' + s.names[k] : ''), lines: own ? 'own (' + rr.lines.length + ')' : 'from ' + String.fromCharCode(65 + rr.from),
+        state: !sw ? '–' : !hasTog ? 'no toggle' : own ? 'own state' : 'shared with ' + String.fromCharCode(65 + rr.from) };
+    });
+    return {
+      nav, layers, curLines,
+      layer: String(s.layer), layerName: String.fromCharCode(65 + s.layer), pickLayer: e => this.setState({ layer: +e.target.value }),
+      parentVal: String(parent), parentName: String.fromCharCode(65 + r.from), parentNameOr: parent >= 0 ? 'layer ' + String.fromCharCode(65 + parent) : 'another layer',
+      // a layer can't be based on itself, or on a layer that is (in a chain) based on it
+      parentOpts: s.L.map((x, k) => ({ i: String(k), full: this.lname(k) })).filter(x => { let k = +x.i, guard = 0; while (k >= 0 && guard++ < 9) { if (k === s.layer) return false; k = s.L[k].parent; } return true; }),
+      setParent: e => { const Ls = s.L.slice(); Ls[s.layer] = Object.assign({}, Ls[s.layer], { parent: +e.target.value }); this.setState({ L: Ls }); },
+      inherited: r.from !== s.layer, layerRows,
+      pedals: [0, 1, 2, 3].map(j => ({ label: 'PEDAL ' + (j + 1), name: s.names[j] || 'PEDAL ' + (j + 1), v: s.pv[j], move: e => this.movePedal(j, +e.target.value) })),
+      switches: [12, 13].map(k => ({ label: LABELS[k], name: s.names[k] || LABELS[k], tap: () => this.pressSwitch(k, 'tap'), long: () => this.pressSwitch(k, 'long') })),
+      jackGroups: [0, 1, 2, 3, 4].map(j => {
+        const ids = j < 4 ? [j, 4 + 2 * j, 5 + 2 * j] : [12, 13];
+        const roles = j < 4 ? ['expression', 'switch tip', 'switch ring'] : ['tip', 'ring'];
+        const plugged = ['expression', 'switch', 'empty', 'empty', 'dual switch'][j];
+        const has = ids.indexOf(i) >= 0;
+        return { title: j < 4 ? 'PEDAL ' + (j + 1) : 'SW 1', plugged, bd: has ? '#2563eb' : '#dddad3', bgc: has ? '#f3f7ff' : '#ffffff',
+          items: ids.map((k, n) => ({ role: roles[n], name: s.names[k] || '', pick: () => this.setState({ sel: k }),
+            bg: i === k ? '#2563eb' : '#fff', fg: i === k ? '#fff' : '#1d1d1b', bd: i === k ? '#2563eb' : '#e4e1da' })) };
+      }),
+      acOpts: ACTIONS.map(([v, t]) => ({ v, t })), clockOpts: CLOCK_MODES,
+      help: HELP.filter(h => h[1] === 'all' || (pedal ? h[1] === 'pedal' : h[1] === 'switch')).map(h => ({ name: h[0], text: h[2] })), showHelp: !!s.help, openHelp: () => this.setState({ help: true }), closeHelp: () => this.setState({ help: false }),
+      templates: (pedal ? ['standard', 'heel off', 'toe switch', 'crossfade', 'clear'] : ['standard', 'toggle', 'tap / long', 'clear']).map(nm => ({ label: nm, apply: () => this.template(nm) })),
+      cur: { label: LABELS[i], name: s.names[i], isPedal: pedal, isSwitch: !pedal, kind: pedal ? 'expression pedal' : 'switch', contact: i >= 12 ? (i === 12 ? 'tip' : 'ring') : (i % 2 === 0 ? 'tip' : 'ring') },
+      setName: e => { const names = s.names.slice(); names[i] = e.target.value.slice(0, 10); this.setState({ names }); },
+      freeLines: 8 - r.lines.length,
+      addLine: () => { if (r.lines.length < 8) this.putLines(i, this.ownLines(i).concat([pedal ? L('up', 'cc', 80, 127, 0) : L('press', 'cc', 60, 127, 0)])); },
+      log: s.log, noLog: !s.log.length,
+      sendAll: () => {
+        const out = [];
+        [0, 1, 2, 3].forEach(j => this.linesOf(s.layer, j).lines.forEach(l => { if (l.ev === 'cont') out.push(this.fmt(l, Math.round(l.a + (l.b - l.a) * curveOf(l.curve, s.pv[j] / 127))) + '   · ' + LABELS[j]); }));
+        [4, 5, 6, 7, 8, 9, 10, 11, 12, 13].forEach(k => this.linesOf(s.layer, k).lines.forEach((l, n) => {
+          if (l.ev === 'hold') out.push(this.fmt(l, l.b) + '   · ' + LABELS[k] + ' (released)');
+          if (l.ac === 'cctog') out.push(this.fmt(l, s.tog[this.linesOf(s.layer, k).from + ':' + k + ':' + n] ? l.a : l.b) + '   · ' + LABELS[k] + ' (toggle state)');
+        }));
+        this.setState(st => ({ log: ['— send all states, layer ' + String.fromCharCode(65 + s.layer) + ' —'].concat(out.reverse(), st.log).slice(0, 14) }));
+      },
+      genShape: s.genShape, genSteps: s.genSteps, genPts: pts.join(' '),
+      setShape: e => this.setState({ genShape: e.target.value }), setSteps: e => this.setState({ genSteps: e.target.value }),
+      portCount: s.portCount, setPorts: e => this.setState({ portCount: e.target.value }),
+      ports: portNames.slice(0, n).map((p, k) => ({ n: k + 1, usb: p[0], net: p[1], use: p[2] })),
+      dests, matrix,
+      isLive: s.section === 'live', isInputs: s.section === 'inputs', isLayers: s.section === 'layers', isGens: s.section === 'gens',
+      isMidi: s.section === 'midi', isCurves: s.section === 'curves', isSettings: s.section === 'settings', isBackup: s.section === 'backup'
+    };
+  }
+}
+
+</script>
+</body>
+</html>
