@@ -135,6 +135,11 @@
       <div class="row" style="margin:0 0 8px">
         <p class="hint" style="margin:0; flex:1 1 320px">When the event happens, the line does its action. All lines on the same event fire, top to bottom.</p>
         <button class="helpbtn" id="btnHelp">When does each event happen?</button>
+        <button class="helpbtn" id="btnAcHelp">What does each action do?</button>
+      </div>
+      <div class="helpbox hidden" id="acHelp" role="dialog" aria-label="What actions do">
+        <div class="row" style="justify-content:space-between; margin-bottom:6px"><b>What each action ("Do") does</b><button id="btnAcHelpClose">Close</button></div>
+        <div id="acHelpList"></div>
       </div>
       <div class="helpbox hidden" id="evHelp" role="dialog" aria-label="When events happen">
         <div class="row" style="justify-content:space-between; margin-bottom:6px"><b id="evHelpTitle">When each event happens</b><button id="btnHelpClose">Close</button></div>
@@ -484,6 +489,17 @@ const EV_WHEN = { held: "Sends a when the switch goes down and b when it comes u
   up: "When the pedal crosses the value in \"At\" going up (2 steps of hysteresis).", down: "When the pedal crosses the value in \"At\" going down." };
 const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)" };
 const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later." };
+// "What does each action do?" panel: [action, what it does, per kind of event, example]
+const AC_DOC = {
+  cc: ["Sends a Control Change: CC number, value, on the line's channel.",
+       "On a one-time event (press, tap release, toe down…) it sends a. On \"held: on / off\" it sends a when the switch goes down and b when it comes up. On \"continuous\" it follows the pedal from a (heel) to b (toe) through the line's curve; b smaller than a reverses it.",
+       "Expression to a filter: continuous → CC 74, 0 → 127. A momentary effect: held → CC 80, 127 / 0."],
+  cctoggle: ["Remembers on / off: each time the event happens it sends the other value, a first (a, b, a, b…).",
+       "Use it on \"press\" for a switch that latches. The box's LED and display show the toggle state. On \"held\" it flips when the switch goes down. When the switch is unplugged while on, b is sent. Not for \"continuous\".",
+       "A looper or a bypass on one switch: press → CC toggle 85, 127 / 0."],
+  ccpulse: ["Sends a, then b 50 ms later: a short button press for the computer.",
+       "For software that reacts to a CC as a button and needs it released again: one event gives a complete press and release. Not for \"continuous\".",
+       "Next marker / next scene on a tap: tap release → CC pulse 40, 127 then 0."] };
 const SW_EVENTS = ["held", "onoff", "press", "release", "tap", "long", "longrel"], PEDAL_EVENTS = ["cont", "toe", "leavetoe", "heel", "leaveheel", "up", "down"];
 const TPL_LABEL = { standard: "standard", "heel off": "heel off", "toe switch": "toe switch", crossfade: "crossfade", "tap/long": "tap / long press", "press/rel": "press / release", toggle: "toggle", clear: "clear all" };
 function lineLabels() {
@@ -598,10 +614,17 @@ function renderInputs() {
   $("lineHint").textContent = !used.length ? "" : sw ? `Line 1 is what the box menu shows as momentary / toggle (now: ${mode}).` : "Line 1 is what the box menu shows as Curve.";
   $("evHelpTitle").textContent = `When each event happens (${sw ? "switch" : "pedal"})`;
   $("evHelpList").replaceChildren(...allowed.filter(n => n !== "onoff").map(n => el("div", { class: "hrow" }, el("b", {}, EV_LABEL[n]), el("span", {}, EV_WHEN[n] || ""))),
-    ...Object.keys(AC_HELP).filter(n => ac.includes(n)).map(n => el("div", { class: "hrow" }, el("b", {}, AC_LABEL[n]), el("span", {}, AC_HELP[n]))),
-    el("div", { class: "hrow" }, el("b", {}, "Value(s)"), el("span", {}, "a and b are what the action sends: one value (a), on / off (a / b), a range (a → b), or a then b (CC pulse).")));
+    el("div", { class: "hrow" }, el("b", {}, "What the line then does"), el("span", {}, "See \"What does each action do?\".")));
+  $("acHelpList").replaceChildren(...Object.keys(AC_DOC).filter(n => ac.includes(n)).map(n => el("div", { class: "hrow" }, el("b", {}, AC_LABEL[n]),
+      el("span", {}, AC_DOC[n][0], el("br"), el("span", { class: "hint" }, AC_DOC[n][1]), el("br"), el("i", {}, "Example: " + AC_DOC[n][2])))),
+    el("div", { class: "hrow" }, el("b", {}, "Value(s)"), el("span", {}, "a and b are what the action sends: one value (a), on / off (a / b), a range (a → b), or a then b (CC pulse). 0-127.")),
+    el("div", { class: "hrow" }, el("b", {}, "CC"), el("span", {}, "The controller number, 0-127. Each input starts with its own (PEDAL 1-4: 21-24, switches 40-49); templates use 102-119 for their extra lines.")),
+    el("div", { class: "hrow" }, el("b", {}, "Channel"), el("span", {}, "\"global\" = the channel set in MIDI (and Menu › MIDI on the box); or 1-16 for this line only.")),
+    el("div", { class: "hrow" }, el("b", {}, "More actions"), el("span", {}, "Notes, program changes, MIDI clock, layers, generators and \"send all states\" come with firmware 0.9.")));
 }
-$("btnHelp").onclick = () => $("evHelp").classList.toggle("hidden");
+$("btnHelp").onclick = () => { $("evHelp").classList.toggle("hidden"); $("acHelp").classList.add("hidden"); };
+$("btnAcHelp").onclick = () => { $("acHelp").classList.toggle("hidden"); $("evHelp").classList.add("hidden"); };
+$("btnAcHelpClose").onclick = () => $("acHelp").classList.add("hidden");
 $("btnHelpClose").onclick = () => $("evHelp").classList.add("hidden");
 async function refreshLineViews() {        // curve / momentary-toggle views of line 1 (other front-ends, the box menu)
   for (const id of [0x0100, 0x0102, 0x0103, 0x0200, 0x0201]) { const p = P(id); if (p && values[id]) for (let i = 0; i < p.count; i++) values[id][i] = await getValue(p, i); }
