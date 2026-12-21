@@ -18,7 +18,7 @@
   header .logo { height:48px; width:48px; display:block; }   /* the peeking badger from the case lid (docs/favicon/icon-peek.svg) */
   header .status { color:var(--mute); font-size:13px; }
   header .spacer { flex:1; }
-  main { max-width:1040px; margin:0 auto; padding:18px 22px 60px; display:grid; gap:16px; }
+  main { max-width:1120px; margin:0 auto; padding:18px 22px 60px; display:grid; gap:16px; }
   section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 18px; }
   section h2 { font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 10px; font-weight:600; }
   button, select, input { font:inherit; color:inherit; }
@@ -57,6 +57,31 @@
   .connect { text-align:center; padding:28px 18px; }
   .connect p { max-width:560px; margin:8px auto; }
   tr.changed td { background: color-mix(in srgb, var(--acc) 8%, transparent); }
+  /* 0.8.1: inputs grouped per jack, info card, settings cards */
+  .jacks { display:grid; grid-template-columns: repeat(5, 1fr); gap:8px; margin-bottom:12px; }
+  .jg { border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+  .jg .h { font-size:12px; color:var(--mute); font-weight:600; letter-spacing:.04em; margin-bottom:4px; display:flex; justify-content:space-between; }
+  .jg button { display:block; width:100%; text-align:left; margin:3px 0; padding:4px 8px; font-size:13px; }
+  .jg button.sel { border-color:var(--acc); background:color-mix(in srgb, var(--acc) 12%, var(--card)); }
+  .jg button .nm { color:var(--mute); font-family:ui-monospace, Menlo, monospace; font-size:12px; float:right; }
+  .inwrap { display:grid; grid-template-columns: 220px 1fr; gap:16px; align-items:start; }
+  @media (max-width: 860px) { .inwrap { grid-template-columns: 1fr; } .jacks { grid-template-columns: repeat(2, 1fr); } }
+  .info { border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:var(--bg); font-size:14px; }
+  .info h3, .card h3 { margin:0 0 6px; font-size:14px; }
+  .info .kv { display:flex; justify-content:space-between; gap:8px; padding:3px 0; align-items:center; }
+  .info p { margin:8px 0 0; }
+  main > section { min-width:0; }
+  .inwrap > div { min-width:0; overflow-x:auto; }
+  #lines select { max-width:10.5em; }
+  #lines td:nth-child(2) select { width:10.5em; } #lines td:nth-child(3) select { width:6.8em; }
+  #lines input[type=number] { width:3.7em; }
+  #lines td:nth-last-child(1) select, #lines td:nth-last-child(2) select { width:5.6em; }
+  #lines td { padding:4px 5px; }
+  details.help { margin-top:10px; } details.help summary { cursor:pointer; color:var(--acc); font-size:14px; }
+  details.help dl { display:grid; grid-template-columns: 190px 1fr; gap:4px 12px; font-size:13px; margin:8px 0 0; }
+  details.help dt { font-weight:600; } details.help dd { margin:0; color:var(--mute); }
+  .cards { display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }
+  .card { border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
 </style>
 </head>
 <body>
@@ -80,50 +105,55 @@
       <label>Output <select id="selOut"></select></label>
       <button id="btnUsePorts">Use these</button>
     </div>
-    <p class="hint" id="connectHint">Use the port called <b>Sett</b> (not "Sett MIDI"). Safari doesn't support MIDI; iPad isn't supported.</p>
+    <p class="hint" id="connectHint">Use the box's first port, called <b>Sett</b> unless you renamed it. Safari doesn't support MIDI; iPad isn't supported.</p>
   </section>
 
   <section id="liveBox" class="hidden">
     <h2>Pedals now</h2>
     <div class="live" id="live"></div>
-    <p class="hint">Move a pedal or press a switch: its box lights up. Click a box to jump to its settings.</p>
+    <p class="hint">Move a pedal or press a switch: its box lights up. Click a box to open that input.</p>
   </section>
 
-  <section id="namesBox" class="hidden">
-    <h2>Names</h2>
-    <p class="hint">Shown on the box: big in the stage view, and on the main page (first 6 characters). Up to 10 characters; empty = the default label.</p>
-    <table id="names"></table>
-  </section>
-
-  <section id="pedalBox" class="hidden">
-    <h2>Pedal jacks</h2>
-    <table id="pedals"></table>
-  </section>
-
-  <section id="linesBox" class="hidden">
-    <h2>Events and actions</h2>
-    <p class="hint">What each input sends. Up to 8 lines per input: when the <b>event</b> happens, the line sends its CC. Several lines on the same event all fire. "onoff" follows the momentary / toggle setting of the switch.</p>
-    <div class="row" style="margin-bottom:8px">
-      <label>Input <select id="lineIn"></select></label>
-      <label>Template <select id="lineTpl"></select></label>
-      <button id="btnTpl">Apply template</button>
-      <span class="spacer" style="flex:1"></span>
-      <label>Long press after <input type="number" id="longMs" min="200" max="2000" step="50" style="width:5.5em"> ms</label>
+  <section id="inputsBox" class="hidden">
+    <h2>Inputs</h2>
+    <div class="jacks" id="jackPick"></div>
+    <div class="inwrap">
+      <div class="info" id="inInfo"></div>
+      <div>
+        <div class="row" style="margin-bottom:8px">
+          <label>Name <span id="inName"></span></label>
+          <label>Template <select id="lineTpl"></select></label>
+          <button id="btnTpl">Apply template</button>
+          <span class="spacer" style="flex:1"></span>
+          <label>Long press after <input type="number" id="longMs" min="200" max="2000" step="50" style="width:5.5em"> ms</label>
+        </div>
+        <table id="lines"></table>
+        <p class="hint" id="lineHint"></p>
+        <details class="help" id="evHelp"><summary>When does each event happen?</summary><dl id="evHelpList"></dl></details>
+      </div>
     </div>
-    <table id="lines"></table>
-    <p class="hint" id="lineHint"></p>
   </section>
 
   <section id="routeBox" class="hidden">
-    <h2>MIDI routing</h2>
+    <h2>MIDI</h2>
+    <div class="card" style="margin-bottom:12px">
+      <h3>Port names</h3>
+      <div class="grid2" id="portNames"></div>
+      <p class="hint" id="portHint">What the computer shows. "#" = the box ID. USB names reach the computer when the box connects again (unplug it, or change the USB power setting); network names at the next power-up. Routing decides what each port carries.</p>
+    </div>
+    <h3 style="font-size:14px;margin:0 0 6px">Routing</h3>
     <p class="hint">Rows: where MIDI comes from. Columns: where it goes. A port never sends back to itself. TRS IN → TRS OUT is MIDI thru (a synth that echoes its input makes a loop).</p>
     <table id="routes" class="route"></table>
     <div class="row" style="margin-top:8px"><button id="btnRouteStd">Standard routes</button></div>
   </section>
 
   <section id="generalBox" class="hidden">
-    <h2>General</h2>
-    <div class="grid2" id="general"></div>
+    <h2>Settings</h2>
+    <div class="cards">
+      <div class="card"><h3>Display</h3><div id="setDisplay"></div></div>
+      <div class="card"><h3>Box</h3><div id="setBox"></div></div>
+      <div class="card"><h3>Network</h3><div id="setNet"></div><p class="hint">The network needs USB power "auto" or "full".</p></div>
+    </div>
   </section>
 
   <section id="otherBox" class="hidden">
@@ -172,6 +202,7 @@ let seq = 0, pending = null, queue = [];
 let dumpParts = null, dumpResolve = null;
 let unsaved = false;
 let renewTimer = null;
+let boxTail = "";           // box ID (last 4 of the board ID): '#' in port names
 // page closed / tab hidden: tell the box to stop the live values at once (it also stops by itself after 5 s)
 const stopLive = () => { if (outPort) try { outPort.send(frame(C.SUBSCRIBE, [0, 0, 0]).m); } catch (e) {} };
 window.addEventListener("pagehide", stopLive);
@@ -237,7 +268,8 @@ $("btnConnect").onclick = async () => {
   catch (e) { $("connectHint").innerHTML = "<b>MIDI permission was refused.</b> Allow MIDI devices for this page in the browser's site settings, then try again."; return; }
   midi.onstatechange = () => { if (outPort && outPort.state === "disconnected") lost(); };
   const ins = [...midi.inputs.values()], outs = [...midi.outputs.values()];
-  const pick = list => list.find(p => /sett/i.test(p.name) && !/sett.*midi/i.test(p.name)) || null;
+  // the box's first port: "Sett" (0.8.1: names can be changed; the second port is "Sett 2" or, before 0.8.1, "Sett MIDI")
+  const pick = list => list.find(p => /^sett$/i.test(p.name.trim())) || list.find(p => /sett/i.test(p.name) && !/midi|\b2$/i.test(p.name)) || null;
   const fi = pick(ins), fo = pick(outs);
   if (fi && fo) { await useP(fi, fo); return; }
   $("selIn").replaceChildren(...ins.map(p => el("option", { value: p.id }, p.name)));
@@ -253,7 +285,7 @@ $("btnPorts").onclick = () => {
   const ins = [...midi.inputs.values()], outs = [...midi.outputs.values()];
   $("selIn").replaceChildren(...ins.map(p => el("option", { value: p.id }, p.name)));
   $("selOut").replaceChildren(...outs.map(p => el("option", { value: p.id }, p.name)));
-  for (const id of ["liveBox","namesBox","linesBox","pedalBox","routeBox","generalBox","otherBox","toolsBox"]) $(id).classList.add("hidden");
+  for (const id of ["liveBox","inputsBox","routeBox","generalBox","otherBox","toolsBox"]) $(id).classList.add("hidden");
   $("connectBox").classList.remove("hidden"); $("portPick").classList.remove("hidden");
   $("connectHint").innerHTML = "Choose the input and output the box is on. Over the network: the computer's network MIDI session that is connected to the box's session <b>Sett &lt;ID&gt;</b> (not \"Sett &lt;ID&gt; MIDI\").";
   status("not connected");
@@ -268,7 +300,8 @@ async function useP(i, o) {
     const proto = r.b(), maj = r.b(), min = r.b(), pat = r.b(), tab = r.b(), board = r.s(), n = r.w(), free = r.w(), fw = r.more() ? r.s() : `${maj}.${min}.${pat}`;
     if (proto !== 1) log(`protocol ${proto}: this page knows 1; some things may not work`);
     $("info").textContent = `Firmware ${fw} · protocol ${proto} · settings table ${tab} · board ${board} · ${free} bytes free in the settings storage`;
-    status(`connected: Sett ${board.slice(-4)} · firmware ${fw}`);
+    boxTail = board.slice(-4);
+    status(`connected: Sett ${boxTail} · firmware ${fw}`);
     params = [];
     for (let k = 0; k < n + 1; k++) {
       const d = await send(C.DESCRIBE, b14(k));
@@ -284,7 +317,7 @@ async function useP(i, o) {
     // the box stops live values 5 s after the last message (firmware 0.7.3): renew every 2 s while the page is open
     clearInterval(renewTimer); renewTimer = setInterval(() => { if (outPort && !document.hidden) send(C.SUBSCRIBE, [1, ...b14(40)]).catch(() => {}); }, 2000);
     $("connectBox").classList.add("hidden");
-    for (const id of ["liveBox","namesBox","linesBox","pedalBox","routeBox","generalBox","toolsBox","logBox"]) $(id).classList.remove("hidden");
+    for (const id of ["liveBox","inputsBox","routeBox","generalBox","toolsBox","logBox"]) $(id).classList.remove("hidden");
     $("btnSave").disabled = $("btnRevert").disabled = false;
     setUnsaved(false);
   } catch (e) {
@@ -302,13 +335,14 @@ async function readAll() {
     for (let i = 0; i < p.count; i++) values[p.id][i] = await getValue(p, i);
   }
 }
-function readValue(p, r) { if (p.type === T.LINE) { const a = []; for (let k = 0; k < 8; k++) a.push(r.b()); return a; } return p.type === T.STR ? r.s() : (p.max > 127 ? r.w() : r.b()); }
+const lineBytes = () => lineLabels().cv.length ? 10 : 8;   // 0.8.1: + curve, steps
+function readValue(p, r) { if (p.type === T.LINE) { const a = []; for (let k = 0; k < lineBytes(); k++) a.push(r.b()); return a; } return p.type === T.STR ? r.s() : (p.max > 127 ? r.w() : r.b()); }
 async function getValue(p, i) { const r = await send(C.GET, [...b14(p.id), i]); r.w(); r.b(); const code = r.b(); return code === 0 ? readValue(p, r) : null; }
 async function setValue(p, i, v) {
   const payload = [...b14(p.id), i, ...(p.type === T.LINE ? v.map(x => x & 0x7F) : p.type === T.STR ? strBytes(v) : p.max > 127 ? b14(v) : [v & 0x7F])];
   try {
     const r = await send(C.SET, payload); r.w(); r.b(); const code = r.b(); const now = readValue(p, r);
-    values[p.id][i] = now;
+    (values[p.id] = values[p.id] || [])[i] = now;   // write-only settings (template) have no list yet
     if (code !== 0 && code !== 3) log(`${p.name} ${p.idx[i] || ""}: ${RESULT[code] || code}`);
     if (code === 3) log(`${p.name} ${p.idx[i] || ""}: adjusted to what the box allows`);
     if (p.type !== T.ACTION) setUnsaved(true);
@@ -332,34 +366,34 @@ function control(p, i, onchange) {
   }
   if (p.type === T.STR) {
     const t = el("input", { type: "text", maxlength: p.max, value: v || "", placeholder: "default", spellcheck: "false" });
-    t.onchange = async () => { t.value = await setValue(p, i, t.value.replace(/[^\x20-\x7E]/g, "").slice(0, p.max)); refreshLiveNames(); }; return t;
+    t.onchange = async () => { t.value = await setValue(p, i, t.value.replace(/[^\x20-\x7E]/g, "").slice(0, p.max)); refreshLiveNames(); onchange && onchange(); }; return t;
   }
   if (p.type === T.ACTION) { const b = el("button", {}, p.help.replace(/^forget.*/i, "Forget")); b.onclick = async () => { if (confirm(`${p.help} ${p.idx[i] || ""}?`)) { await setValue(p, i, 1); await refreshJack(i); } }; return b; }
   return el("span", { class: "hint" }, String(v));
 }
 const DEFAULT_LABEL = ["PEDAL 1","PEDAL 2","PEDAL 3","PEDAL 4","P1 TIP","P1 RING","P2 TIP","P2 RING","P3 TIP","P3 RING","P4 TIP","P4 RING","SW1 TIP","SW1 RING"];
+const TYPE_NAME = ["nothing plugged in", "settling…", "switch pedal", "expression pedal"];
+let lineInput = 0;          // input shown in Inputs (0-3 PEDAL n expression, 4-11 PEDAL tip / ring as switch, 12-13 SW 1)
+let liveType = [0, 0, 0, 0], liveSw1 = 0;
+function field(label, ctl) { return el("div", { class: "field" }, el("label", {}, label), ctl); }
+function portLabel(k) {     // port name in use: the setting, or the default, with '#' = the box ID
+  const DEF = ["Sett", "Sett 2", "Sett #", "Sett # 2"];
+  const v = values[0x0500] && values[0x0500][k];
+  return (v || (P(0x0500) ? DEF[k] : ["Sett", "Sett MIDI", "Sett #", "Sett # MIDI"][k])).replace(/#/g, boxTail || "#");
+}
 function render() {
-  // names
-  const pn = P(0x0300);
-  if (pn) {
-    const rows = [el("tr", {}, el("th", {}, "Jack"), el("th", {}, "As expression pedal"), el("th", {}, "Switch: tip"), el("th", {}, "Switch: ring"))];
-    for (let j = 0; j < 4; j++) rows.push(el("tr", { id: `nameRow${j}` }, el("td", {}, `PEDAL ${j + 1}`), el("td", {}, control(pn, j)), el("td", {}, control(pn, 4 + 2 * j)), el("td", {}, control(pn, 5 + 2 * j))));
-    rows.push(el("tr", { id: "nameRow4" }, el("td", {}, "SW 1"), el("td", { class: "hint" }, "—"), el("td", {}, control(pn, 12)), el("td", {}, control(pn, 13))));
-    $("names").replaceChildren(...rows);
-  } else $("namesBox").classList.add("hidden");
-  // pedal jacks
-  const cols = [0x0106, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105].map(P).filter(Boolean);
-  const head = el("tr", {}, el("th", {}, "Jack"), ...cols.map(p => el("th", {}, { 0x0106: "Plugged in", 0x0100: "Curve", 0x0101: "Invert", 0x0102: "Switch tip", 0x0103: "Switch ring", 0x0104: "Calibration", 0x0105: "" }[p.id])));
-  const prow = [head];
-  for (let j = 0; j < 4; j++) prow.push(el("tr", { id: `jackRow${j}` }, el("td", {}, `PEDAL ${j + 1}`), ...cols.map(p => el("td", {}, control(p, j)))));
-  const s1 = [0x0200, 0x0201].map(P);
-  if (s1[0]) prow.push(el("tr", { id: "jackRow4" }, el("td", {}, "SW 1"), el("td", { class: "hint" }, "switch"), el("td"), el("td"), el("td", {}, control(s1[0], 0)), el("td", {}, control(s1[1], 0)), el("td"), el("td")));
-  $("pedals").replaceChildren(...prow);
+  renderInputs();
+  // port names (0.8.1)
+  const pp = P(0x0500);
+  if (pp) $("portNames").replaceChildren(...["USB port 1", "USB port 2", "Network session 1", "Network session 2"].map((l, k) => {
+    const c = control(pp, k, () => render()); c.placeholder = ["Sett", "Sett 2", "Sett #", "Sett # 2"][k]; return field(l, c);
+  }));
+  $("portNames").parentElement.classList.toggle("hidden", !pp);
   // routing
   const pr = P(0x1000);
   if (pr) {
-    const SRC = { pedal: "Pedals / switches", usb1: "USB Sett", usb2: "USB Sett MIDI", net1: "Network Sett", net2: "Network Sett MIDI", trs: "TRS IN" };
-    const DST = { u1: "USB Sett", u2: "USB Sett MIDI", n1: "Net Sett", n2: "Net Sett MIDI", tr: "TRS OUT" };
+    const SRC = { pedal: "Pedals / switches", usb1: `USB 1 · ${portLabel(0)}`, usb2: `USB 2 · ${portLabel(1)}`, net1: `Network 1 · ${portLabel(2)}`, net2: `Network 2 · ${portLabel(3)}`, trs: "TRS IN" };
+    const DST = { u1: `USB 1`, u2: `USB 2`, n1: `Net 1`, n2: `Net 2`, tr: "TRS OUT" };
     const self = { usb1: 0, usb2: 1, net1: 2, net2: 3 };
     const rr = [el("tr", {}, el("th", {}, "From \\ To"), ...pr.labels.map(l => el("th", { class: "c" }, DST[l] || l)))];
     pr.idx.forEach((src, i) => {
@@ -372,80 +406,140 @@ function render() {
     });
     $("routes").replaceChildren(...rr);
   } else $("routeBox").classList.add("hidden");
-  // general
-  renderLines();
-  const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0402]);
-  const gen = [], oth = [];
+  // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
+  const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0402, 0x0500]);
+  const disp = [], box = [], net = [], oth = [];
   for (const p of params) {
     if (known.has(p.id)) continue;
-    const box = (p.id < 0x0100 || (p.id >= 0x1100 && p.id < 0x1200)) ? gen : oth;
-    if (p.count === 1) box.push(el("div", { class: "field" }, el("label", {}, cap(p.help)), control(p, 0)));
-    else for (let i = 0; i < p.count; i++) box.push(el("div", { class: "field" }, el("label", {}, `${cap(p.help)} ${p.idx[i] || i + 1}`), control(p, i)));
+    const to = p.id >= 0x0010 && p.id < 0x0020 ? disp : p.id < 0x0010 ? box : p.id >= 0x1100 && p.id < 0x1200 ? net : oth;
+    if (p.count === 1) to.push(field(cap(p.help), control(p, 0)));
+    else for (let i = 0; i < p.count; i++) to.push(field(`${cap(p.help)} ${p.idx[i] || i + 1}`, control(p, i)));
   }
-  $("general").replaceChildren(...gen);
+  $("setDisplay").replaceChildren(...disp); $("setBox").replaceChildren(...box); $("setNet").replaceChildren(...net);
   $("other").replaceChildren(...oth); $("otherBox").classList.toggle("hidden", !oth.length);
   // live
   const lv = [];
-  for (let j = 0; j < 5; j++) lv.push(el("div", { class: "jack", id: `live${j}`, onclick: () => $(j < 4 ? `jackRow${j}` : "jackRow4").scrollIntoView({ behavior: "smooth", block: "center" }) },
+  for (let j = 0; j < 5; j++) lv.push(el("div", { class: "jack", id: `live${j}`, onclick: () => { lineInput = j < 4 ? (liveType[j] === 2 ? 4 + 2 * j : j) : 12; renderInputs(); $("inputsBox").scrollIntoView({ behavior: "smooth", block: "start" }); } },
     el("div", { class: "t", id: `liveT${j}` }, j < 4 ? `PEDAL ${j + 1}` : "SW 1"), el("div", { class: "n", id: `liveN${j}` }, ""), el("div", { id: `liveV${j}` })));
   $("live").replaceChildren(...lv);
   refreshLiveNames();
 }
-// ---------- events and actions (firmware 0.8) ----------
-const EV_HELP = { "-": "", onoff: "a = value when on, b = value when off", press: "a = value", release: "a = value", tap: "a = value (short press, sent on release)",
-  long: "a = value (held for the long-press time)", longrel: "a = value (released after a long press)", cont: "a = value at the heel, b = value at the toe (b < a reverses)",
-  toe: "a = value (pedal past 97 %)", leavetoe: "a = value (back below 90 %)", heel: "a = value (pedal below 3 %)", leaveheel: "a = value (back above 10 %)",
-  up: "a = value, when the pedal passes \"at\" going up", down: "a = value, when the pedal passes \"at\" going down" };
-const SW_EVENTS = ["-","onoff","press","release","tap","long","longrel"], PEDAL_EVENTS = ["-","cont","toe","leavetoe","heel","leaveheel","up","down"];
-let lineInput = 0;
-function lineLabels() { const p = P(0x0400); const i = p.labels.indexOf("|"); return { ev: p.labels.slice(0, i), ac: p.labels.slice(i + 1) }; }
-function renderLines() {
-  const pl = P(0x0400), pt = P(0x0401), plp = P(0x0402);
-  if (!pl) { $("linesBox").classList.add("hidden"); return; }
-  $("lineIn").replaceChildren(...DEFAULT_LABEL.map((l, i) => el("option", { value: i }, (values[0x0300] && values[0x0300][i]) ? `${l} · ${values[0x0300][i]}` : l)));
-  $("lineIn").value = lineInput;
-  $("lineIn").onchange = () => { lineInput = +$("lineIn").value; renderLines(); };
+
+// ---------- inputs: grouped per jack, info card, events and actions (firmware 0.8, one model 0.8.1) ----------
+// event tokens from the box -> words on the page ("onoff" = the 0.8.0 name of "held")
+const EV_LABEL = { "-": "—", held: "held: on / off", onoff: "held: on / off", press: "press", release: "release", tap: "tap release", long: "long press",
+  longrel: "long-press release", cont: "continuous", toe: "reaches the toe", leavetoe: "leaves the toe", heel: "reaches the heel", leaveheel: "leaves the heel",
+  up: "passes value, up", down: "passes value, down" };
+const EV_WHEN = { held: "Sends a when the switch goes down and b when it comes up: the switch as momentary. With CC toggle it flips on the way down.",
+  press: "The moment the switch goes down.", release: "The moment the switch comes up, after any press.",
+  tap: "When a short press is released. Never after a long press.", long: "While still held, once the long-press time has passed.",
+  longrel: "When a long press is released.", cont: "All the time the pedal moves: the travel goes through the line's curve into a → b.",
+  toe: "The pedal goes past 97 % of its travel.", leavetoe: "The pedal comes back below 90 % after reaching the toe.",
+  heel: "The pedal goes below 3 % of its travel.", leaveheel: "The pedal comes back above 10 % after reaching the heel.",
+  up: "The pedal passes the value in \"At\" going up (2 steps of slack, so it doesn't chatter).", down: "The pedal passes the value in \"At\" going down." };
+const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse" };
+const AC_HELP = { cc: "sends value a (continuous: a → b; held: a, then b)", cctoggle: "each time: a, then b, then a… (the switch as toggle)", ccpulse: "a, then b 50 ms later" };
+const SW_EVENTS = ["-", "held", "onoff", "press", "release", "tap", "long", "longrel"], PEDAL_EVENTS = ["-", "cont", "toe", "leavetoe", "heel", "leaveheel", "up", "down"];
+function lineLabels() {
+  const p = P(0x0400); if (!p) return { ev: [], ac: [], cv: [] };
+  const i = p.labels.indexOf("|"), j = p.labels.indexOf("|", i + 1);
+  return { ev: p.labels.slice(0, i), ac: p.labels.slice(i + 1, j < 0 ? undefined : j), cv: j < 0 ? [] : p.labels.slice(j + 1) };
+}
+function inputTitle(i) { return i < 4 ? `PEDAL ${i + 1} · expression` : i < 12 ? `PEDAL ${((i - 4) >> 1) + 1} · switch ${i & 1 ? "ring" : "tip"}` : `SW 1 · ${i === 12 ? "tip" : "ring"}`; }
+function renderPick() {
+  const groups = [];
+  for (let j = 0; j < 5; j++) {
+    const ins = j < 4 ? [[j, "expression"], [4 + 2 * j, "switch tip"], [5 + 2 * j, "switch ring"]] : [[12, "tip"], [13, "ring"]];
+    const now = j < 4 ? ["", "…", "switch", "expression"][liveType[j]] : (liveSw1 & 4 ? "switch" : "");
+    groups.push(el("div", { class: "jg" }, el("div", { class: "h" }, el("span", {}, j < 4 ? `PEDAL ${j + 1}` : "SW 1"), el("span", { id: `pickNow${j}` }, now)),
+      ...ins.map(([i, l]) => {
+        const n = values[0x0300] && values[0x0300][i];
+        return el("button", { class: i === lineInput ? "sel" : "", "data-in": i, onclick: () => { lineInput = i; renderInputs(); } }, l, el("span", { class: "nm" }, n || ""));
+      })));
+  }
+  $("jackPick").replaceChildren(...groups);
+}
+function renderInfo() {
+  const i = lineInput, card = [el("h3", {}, inputTitle(i))];
+  const j = i < 4 ? i : i < 12 ? (i - 4) >> 1 : -1;
+  const now = j >= 0 ? TYPE_NAME[liveType[j]] : (liveSw1 & 4 ? "switch" : "nothing plugged in");
+  card.push(el("div", { class: "kv" }, el("span", {}, "Plugged in"), el("b", { id: "infoNow" }, now)));
+  if (i < 4) {
+    const pc = P(0x0104), pi = P(0x0101), pf = P(0x0105);
+    if (pc) card.push(el("div", { class: "kv" }, el("span", {}, "Calibration"), control(pc, j)));
+    if (pi) card.push(el("div", { class: "kv" }, el("span", {}, "Pedal reads backwards"), control(pi, j)));
+    if (pf) card.push(el("div", { class: "kv" }, el("span", {}, "Calibration and learned range"), control(pf, j)));
+    card.push(el("p", { class: "hint" }, "The pedal itself: calibration and \"reads backwards\" belong to the jack. Turn \"reads backwards\" on for a pedal that sends its highest value at the heel. Curve, range and what it sends are set per line."));
+  } else if (i < 12) {
+    card.push(el("p", { class: "hint" }, "The switch itself: a switch pedal in this jack gives two inputs, tip and ring (a single switch uses the tip). Momentary or toggle is set by the lines: \"held: on / off\" = momentary, \"press → CC toggle\" = toggle (the box menu flips line 1 between them)."));
+  } else {
+    card.push(el("p", { class: "hint" }, "SW 1 takes a footswitch only: tip and ring are separate inputs. Momentary or toggle is set by the lines, as on the PEDAL jacks."));
+  }
+  $("inInfo").replaceChildren(...card);
+}
+function renderInputs() {
+  const pl = P(0x0400), pt = P(0x0401), plp = P(0x0402), pn = P(0x0300);
+  renderPick(); renderInfo();
+  $("inName").replaceChildren(pn ? control(pn, lineInput, () => { renderPick(); refreshLiveNames(); }) : "");
+  if (!pl) { $("lines").replaceChildren(); $("lineHint").textContent = "This firmware has no events and actions yet (0.8 or newer)."; return; }
   const sw = lineInput >= 4;
-  const tplOk = sw ? ["standard","tap/long","press/rel","clear"] : ["standard","heel off","toe switch","crossfade","clear"];
+  const tplOk = sw ? ["standard", "toggle", "tap/long", "press/rel", "clear"] : ["standard", "heel off", "toe switch", "crossfade", "clear"];
   $("lineTpl").replaceChildren(...pt.labels.map((l, k) => tplOk.includes(l) ? el("option", { value: k }, l) : null).filter(Boolean));
   $("btnTpl").onclick = async () => {
     await setValue(pt, lineInput, +$("lineTpl").value);
     for (let k = 0; k < 8; k++) values[0x0400][lineInput * 8 + k] = await getValue(pl, lineInput * 8 + k);
-    renderLines();
+    await refreshLineViews(); renderInputs();
   };
   if (plp) { $("longMs").value = values[0x0402][0]; $("longMs").onchange = async () => { $("longMs").value = await setValue(plp, 0, Math.max(200, Math.min(2000, +$("longMs").value | 0))); }; }
-  const { ev, ac } = lineLabels();
-  const allowed = sw ? SW_EVENTS : PEDAL_EVENTS;
-  const head = el("tr", {}, ...["#", "Event", "Action", "CC", "a", "b", "Channel", "At"].map(h => el("th", {}, h)));
+  const { ev, ac, cv } = lineLabels(), nb = lineBytes();
+  const allowed = (sw ? SW_EVENTS : PEDAL_EVENTS).filter(n => n === "-" || ev.includes(n));
+  // "At" only matters for "passes a value" lines: the column shows when one of them is in the list
+  const needAt = !sw && values[0x0400].slice(lineInput * 8, lineInput * 8 + 8).some(x => x && (ev[x[0]] === "up" || ev[x[0]] === "down"));
+  const head = el("tr", {}, ...["#", "When", "Do", "CC", "a", "b", ...(cv.length && !sw ? ["Curve"] : []), "Channel", ...(needAt ? ["At"] : [])].map(h => el("th", {}, h)));
   const rows = [head];
   for (let k = 0; k < 8; k++) {
-    const idx = lineInput * 8 + k, v = values[0x0400][idx] || [0,0,0,0,0,0,0,0];
-    const evName = ev[v[0]] || "-";
-    const evSel = el("select", {}, ...allowed.map(n => el("option", { value: ev.indexOf(n) }, n))); evSel.value = v[0];
-    const acSel = el("select", {}, ...ac.map((n, i) => el("option", { value: i }, n))); acSel.value = v[1];
-    const num = (val, max = 127) => el("input", { type: "number", min: 0, max, value: val });
+    const idx = lineInput * 8 + k, v = values[0x0400][idx] || Array(nb).fill(0);
+    const evName = ev[v[0]] || "-", acName = ac[v[1]] || "-";
+    const evSel = el("select", {}, ...allowed.map(n => el("option", { value: ev.indexOf(n) }, EV_LABEL[n] || n))); evSel.value = v[0];
+    const acSel = el("select", {}, ...ac.map((n, i) => el("option", { value: i }, AC_LABEL[n] || n))); acSel.value = v[1];
+    const num = (val, min = 0, max = 127) => el("input", { type: "number", min, max, value: val });
     const cc = num(v[2]), a = num(v[3]), b = num(v[4]), at = num(v[6]);
     const ch = el("select", {}, el("option", { value: 0 }, "global"), ...Array.from({ length: 16 }, (_, i) => el("option", { value: i + 1 }, i + 1))); ch.value = v[5];
+    const cvSel = el("select", {}, ...cv.map((n, i) => el("option", { value: i }, n))); cvSel.value = v[8] ?? 0;
+    const steps = num(v[9] || 8, 2, 32); steps.title = "number of steps (2-32)"; steps.style.width = "3.6em";
     const empty = !v[0] || !v[1];
-    for (const f of [cc, a, b, ch, at]) f.disabled = empty;
-    b.disabled = empty || !(evName === "onoff" || evName === "cont");
+    for (const f of [acSel, cc, a, b, ch, at, cvSel, steps]) f.disabled = empty;
+    b.disabled = empty || !(evName === "held" || evName === "onoff" || evName === "cont" || acName === "cctoggle" || acName === "ccpulse");
     at.disabled = empty || !(evName === "up" || evName === "down");
+    cvSel.disabled = empty || evName !== "cont";
+    steps.classList.toggle("hidden", cv[v[8]] !== "steps" || evName !== "cont");
     const save = async (fresh) => {
-      let nv = [+evSel.value, +acSel.value, +cc.value | 0, +a.value | 0, +b.value | 0, +ch.value, +at.value | 0, 0];
+      let nv = [+evSel.value, +acSel.value, +cc.value | 0, +a.value | 0, +b.value | 0, +ch.value, +at.value | 0, 0, +cvSel.value | 0, +steps.value | 0];
       if (fresh && nv[0] && !v[0]) {            // a new line: sensible values to start from
-        const name = ev[nv[0]]; nv = [nv[0], 1, (sw ? (lineInput < 12 ? 38 + lineInput : 28 + lineInput) : 21 + lineInput), name === "cont" ? 0 : 127, name === "cont" ? 127 : 0, 0, 64, 0];
+        const name = ev[nv[0]]; nv = [nv[0], 1, (sw ? (lineInput < 12 ? 38 + lineInput : 28 + lineInput) : 21 + lineInput), name === "cont" ? 0 : 127, name === "cont" ? 127 : 0, 0, 64, 0, 0, 8];
       }
       if (nv[0] && !nv[1]) nv[1] = 1;
-      values[0x0400][idx] = await setValue(pl, idx, nv.map(x => Math.max(0, Math.min(127, x))));
-      renderLines();
+      nv[9] = Math.max(2, Math.min(32, nv[9] || 8));
+      values[0x0400][idx] = await setValue(pl, idx, nv.slice(0, nb).map(x => Math.max(0, Math.min(127, x))));
+      await refreshLineViews(); renderInputs();
     };
     evSel.onchange = () => save(true);
-    for (const f of [acSel, cc, a, b, ch, at]) f.onchange = () => save(false);
-    rows.push(el("tr", {}, el("td", { class: "hint" }, k + 1), el("td", { title: EV_HELP[evName] || "" }, evSel), el("td", {}, acSel), el("td", {}, cc), el("td", {}, a), el("td", {}, b), el("td", {}, ch), el("td", {}, at)));
+    for (const f of [acSel, cc, a, b, ch, at, cvSel, steps]) f.onchange = () => save(false);
+    const tds = [el("td", { class: "hint" }, k + 1), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), el("td", {}, cc), el("td", {}, a), el("td", {}, b)];
+    if (cv.length && !sw) tds.push(el("td", { style: "white-space:nowrap" }, cvSel, " ", steps));
+    tds.push(el("td", {}, ch)); if (needAt) tds.push(el("td", {}, at));
+    rows.push(el("tr", {}, ...tds));
   }
   $("lines").replaceChildren(...rows);
-  const used = [...new Set((values[0x0400].slice(lineInput * 8, lineInput * 8 + 8) || []).map(x => ev[x[0]]).filter(n => n && n !== "-"))];
-  $("lineHint").textContent = used.length ? used.map(n => `${n}: ${EV_HELP[n]}`).join(" · ") : "No lines: this input sends nothing.";
+  const used = (values[0x0400].slice(lineInput * 8, lineInput * 8 + 8) || []).filter(x => x && x[0] && x[1]);
+  const mode = sw ? (used[0] && ev[used[0][0]] !== "cont" ? (ac[used[0][1]] === "cctoggle" ? "toggle" : (ev[used[0][0]] === "held" || ev[used[0][0]] === "onoff") ? "momentary" : "custom") : "") : "";
+  $("lineHint").textContent = !used.length ? "No lines: this input sends nothing." :
+    sw ? `Line 1 is what the box menu shows as momentary / toggle (now: ${mode}).` : "Line 1 is what the box menu shows as Curve.";
+  $("evHelpList").replaceChildren(...allowed.filter(n => n !== "-" && n !== "onoff").flatMap(n => [el("dt", {}, EV_LABEL[n]), el("dd", {}, EV_WHEN[n] || "")]),
+    ...Object.keys(AC_HELP).filter(n => ac.includes(n)).flatMap(n => [el("dt", {}, AC_LABEL[n]), el("dd", {}, AC_HELP[n])]));
+}
+async function refreshLineViews() {        // curve / momentary-toggle views of line 1 (other front-ends, the box menu)
+  for (const id of [0x0100, 0x0102, 0x0103, 0x0200, 0x0201]) { const p = P(id); if (p && values[id]) for (let i = 0; i < p.count; i++) values[id][i] = await getValue(p, i); }
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function nameOf(i) { const n = values[0x0300] && values[0x0300][i]; return n || DEFAULT_LABEL[i]; }
@@ -462,6 +556,8 @@ function notify(r) {
     const key = `${type}:${v}:${sw}`; const box = $(`live${j}`); if (!box) continue;
     if (lastLive[j] !== undefined && lastLive[j] !== key) flash(box);
     lastLive[j] = key;
+    if (liveType[j] !== type) { liveType[j] = type; const pn = $(`pickNow${j}`); if (pn) pn.textContent = ["", "…", "switch", "expression"][type];
+      const cur = lineInput < 4 ? lineInput : lineInput < 12 ? (lineInput - 4) >> 1 : -1; if (cur === j && $("infoNow")) $("infoNow").textContent = TYPE_NAME[type]; }
     $(`liveT${j}`).textContent = `PEDAL ${j + 1} · ${["empty","…","switch","expression"][type] || ""}`;
     $(`liveN${j}`).textContent = type === 2 ? `${nameOf(4 + 2 * j)} / ${nameOf(5 + 2 * j)}` : nameOf(j);
     const out = $(`liveV${j}`);
@@ -471,6 +567,8 @@ function notify(r) {
     const ro = document.querySelector(`[data-ro="262:${j}"]`); if (ro) ro.textContent = ["empty","settling","switch","expression"][type];
   }
   const s1 = r.b(); const box = $("live4");
+  if ((liveSw1 & 4) !== (s1 & 4)) { const pn = $("pickNow4"); if (pn) pn.textContent = s1 & 4 ? "switch" : ""; if (lineInput >= 12 && $("infoNow")) $("infoNow").textContent = s1 & 4 ? "switch" : "nothing plugged in"; }
+  liveSw1 = s1;
   if (box) {
     const key = String(s1); if (lastLive[4] !== undefined && lastLive[4] !== key) flash(box); lastLive[4] = key;
     $("liveV4").innerHTML = s1 & 4 ? `<span class="sw ${s1 & 1 ? "on" : ""}"></span>tip <span class="sw ${s1 & 2 ? "on" : ""}" style="margin-left:8px"></span>ring` : `<span class="hint">empty</span>`;
