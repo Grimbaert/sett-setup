@@ -501,7 +501,7 @@ function renderMidi() {
 const EV_LABEL = { "-": "— (no line)", held: "held: on / off", onoff: "held: on / off", press: "press", release: "release", tap: "tap release", long: "long press",
   longrel: "long-press release", cont: "continuous", toe: "toe down", leavetoe: "leave toe", heel: "heel down", leaveheel: "leave heel",
   up: "passes a value ↑", down: "passes a value ↓", dtap: "double tap", zonein: "enters a zone", zoneout: "leaves a zone",
-  moveup: "starts moving ↑", movedown: "starts moving ↓" };
+  moveup: "starts moving ↑", movedown: "starts moving ↓", stop: "stops moving", stopup: "stops moving ↑", stopdown: "stops moving ↓" };
 const EV_WHEN = { held: "Sends a when the switch goes down and b when it comes up: a momentary switch. With CC toggle it flips on the way down.",
   press: "The moment the switch goes down, every time. Never waits.", release: "The moment the switch comes up, every time, also after a long press.",
   tap: "On release, but only after a short press (shorter than the long-press time). Never after a long press.",
@@ -514,7 +514,9 @@ const EV_WHEN = { held: "Sends a when the switch goes down and b when it comes u
   zonein: "When the pedal comes into the zone in \"At\" (from – to), from either side. 2 steps of slack at the edges.",
   zoneout: "When the pedal leaves that zone, at either edge.",
   moveup: "When the pedal starts moving toe-wards (3 steps), once per movement. Rest 250 ms, or turn, and it can fire again.",
-  movedown: "When the pedal starts moving heel-wards (3 steps), once per movement." };
+  movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
+  stop: "When the pedal has been still for 250 ms after a movement (of at least 3 steps). Once per movement.",
+  stopup: "As \"stops moving\", but only when the movement went toe-wards last.", stopdown: "As \"stops moving\", but only when the movement went heel-wards last." };
 const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", pc: "Program change", sendall: "Send all states" };
 const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
   note: "Note on with velocity a; off on release (held) or after b × 10 ms.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again." };
@@ -540,7 +542,7 @@ const AC_DOC = {
        "For when the computer (or a plug-in) has just been opened and doesn't know where the pedals are. Also in Menu › MIDI on the box, and as a button on \"Pedals now\".",
        "A long press on SW1 ring → Send all states."] };
 const SW_EVENTS = ["held", "onoff", "press", "release", "tap", "dtap", "long", "longrel"],
-  PEDAL_EVENTS = ["cont", "toe", "leavetoe", "heel", "leaveheel", "up", "down", "zonein", "zoneout", "moveup", "movedown"];
+  PEDAL_EVENTS = ["cont", "toe", "leavetoe", "heel", "leaveheel", "up", "down", "zonein", "zoneout", "moveup", "movedown", "stop", "stopup", "stopdown"];
 const TPL_LABEL = { standard: "standard", "heel off": "heel off", "toe switch": "toe switch", crossfade: "crossfade", "tap/long": "tap / long press", "press/rel": "press / release", toggle: "toggle", clear: "clear all" };
 function lineLabels() {
   const p = P(0x0400); if (!p) return { ev: [], ac: [], cv: [] };
