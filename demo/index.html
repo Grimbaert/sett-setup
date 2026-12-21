@@ -25,7 +25,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
   <header style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 24px; background: #ffffff; border-bottom: 1px solid #dddad3">
     <img src="../icon-peek.svg" alt="" style="width: 44px; height: 44px; display: block">
     <h1 style="margin: 0; font-size: 19px; font-weight: 700">Sett setup</h1>
-    <span style="font-size: 13px; color: #5f5e5a">demo · simulated box Sett B318 · firmware 0.8.1 + planned</span>
+    <span style="font-size: 13px; color: #5f5e5a">demo · simulated box Sett B318 · firmware 0.9.0 + planned</span>
     <span style="flex: 1"></span>
     <span style="font-size: 13px; color: #5f5e5a">Layer</span>
     <select aria-label="Layer being edited" value="{{layer}}" onChange="{{pickLayer}}"><template data-for="layers" data-as="ly"><option value="{{ly.i}}">{{ly.full}}</option></template></select>
@@ -43,7 +43,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
       </template>
       <div style="margin-top: 14px; padding: 12px; border: 1px dashed #d6d3cb; border-radius: 8px; font-size: 12px; color: #5f5e5a; line-height: 1.5">
         <div style="font-weight: 600; color: #1d1d1b; margin-bottom: 4px">Tags</div>
-        <div><span style="color: #15803d; font-weight: 600">now</span> in firmware 0.8.1</div>
+        <div><span style="color: #15803d; font-weight: 600">now</span> in firmware 0.9.0</div>
         <div><span style="color: #b45309; font-weight: 600">0.9</span> next</div>
         <div><span style="color: #6d28d9; font-weight: 600">later</span> after 1.0</div>
       </div>
@@ -171,7 +171,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
           </template>
           <div style="overflow-x: auto">
             <table>
-              <thead><tr><th>#</th><th>When</th><th>Do</th><th>CC / no.</th><th>Value(s)</th><th>Curve</th><th>Channel</th><th>Output <span style="color: #6d28d9">later</span></th><th>At / zone</th><th>Delay <span style="color: #b45309">0.9</span></th></tr></thead>
+              <thead><tr><th>#</th><th>When</th><th>Do</th><th>CC / no.</th><th>Value(s)</th><th>Curve</th><th>Channel</th><th>Output <span style="color: #6d28d9">later</span></th><th>At / zone</th><th>Delay ms</th></tr></thead>
               <tbody>
                 <template data-for="curLines" data-as="l">
                   <tr>
@@ -346,7 +346,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>USB power</span><select><option>auto</option></select></div>
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Long press after</span><span><input type="number" value="600" aria-label="Long press in ms" style="width: 5em"> ms</span></div>
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Device number (SysEx)</span><input type="number" value="0" aria-label="Device number" style="width: 4em"></div>
-            <div style="font-size: 13px; color: #5f5e5a; margin-top: 6px">Board E6614104031BB318 · firmware 0.8.1</div>
+            <div style="font-size: 13px; color: #5f5e5a; margin-top: 6px">Board E6614104031BB318 · firmware 0.9.0</div>
           </div>
           <div style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
             <h2 style="margin: 0 0 8px; font-size: 18px">Network</h2>
@@ -460,8 +460,8 @@ window.addEventListener('DOMContentLoaded', () => {
 const CCAC = ['cc', 'ccpulse', 'cctog'];
 const EVNAME = ev => (SW_EV.concat(PEDAL_EV).find(x => x[0] === ev) || [ev, ev])[1];
 const LABELS = ['P1 expression','P2 expression','P3 expression','P4 expression','P1 tip','P1 ring','P2 tip','P2 ring','P3 tip','P3 ring','P4 tip','P4 ring','SW1 tip','SW1 ring'];
-const PEDAL_EV = [['cont','continuous'],['toe','toe down'],['leavetoe','leave toe'],['heel','heel down'],['leaveheel','leave heel'],['up','passes a value ↑'],['down','passes a value ↓'],['movup','starts moving up (0.9)'],['movdown','starts moving down (0.9)'],['stop','stops moving (0.9)'],['zonein','enters zone (0.9)'],['zoneout','leaves zone (0.9)']];
-const SW_EV = [['hold','held: on / off'],['press','press'],['release','release'],['tap','tap release'],['long','long press'],['longrel','long-press release'],['dtap','double-tap release (0.9)']];
+const PEDAL_EV = [['cont','continuous'],['toe','toe down'],['leavetoe','leave toe'],['heel','heel down'],['leaveheel','leave heel'],['up','passes a value ↑'],['down','passes a value ↓'],['movup','starts moving ↑'],['movdown','starts moving ↓'],['stop','stops moving (0.9)'],['zonein','enters a zone'],['zoneout','leaves a zone']];
+const SW_EV = [['hold','held: on / off'],['press','press'],['release','release'],['tap','tap release'],['long','long press'],['longrel','long-press release'],['dtap','double tap']];
 const CLOCK_MODES = ['start', 'stop', 'start / stop', 'continue', 'tap tempo', 'set tempo (BPM)'];
 const HELP = [
   ['held: on / off', 'switch', 'Sends a when the switch goes down and b when it comes up: a momentary switch.'],
@@ -470,26 +470,26 @@ const HELP = [
   ['tap release', 'switch', 'On release, but only after a short press (shorter than the long-press time, 600 ms). Never after a long press. With a double tap programmed on the same switch it waits the double-tap time to be sure.'],
   ['long press', 'switch', 'While the switch is still down, as soon as it has been held for the long-press time.'],
   ['long-press release', 'switch', 'On release after a long press.'],
-  ['double-tap release (0.9)', 'switch', 'On the release of a second short tap within the double-tap time (default 300 ms).'],
+  ['double tap', 'switch', 'Two short presses within 350 ms. With a double-tap line on the switch, a single tap release waits those 350 ms to be sure it was only one.'],
   ['continuous', 'pedal', 'Every change of the pedal: value goes from a (heel) to b (toe) along the line\'s curve. b smaller than a reverses it.'],
   ['toe down / leave toe', 'pedal', 'Past 97 % of the travel / back below 90 %. The gap stops it chattering.'],
   ['heel down / leave heel', 'pedal', 'Below 3 % / back above 10 %.'],
   ['passes a value ↑ / ↓', 'pedal', 'When the pedal crosses the value in "At" going up / going down (2 steps of hysteresis).'],
-  ['starts moving up / down (0.9)', 'pedal', 'The first movement after rest, or a change of direction: e.g. switch an effect on when the pedal is touched.'],
+  ['starts moving ↑ / ↓', 'pedal', 'The first movement (3 steps) after a rest of 250 ms, or a change of direction: e.g. switch an effect on when the pedal is touched.'],
   ['stops moving (0.9)', 'pedal', 'No movement for a set time (e.g. 300 ms): commit a value, send a program change.'],
-  ['enters zone / leaves zone (0.9)', 'pedal', 'The travel between the two "At" values is a zone: one line when the pedal comes in, another when it goes out.'],
-  ['Values', 'all', 'a and b are what the action sends: one value (a), on / off (a / b), a range (a → b), or a then b (CC pulse, ~50 ms apart). Delay: the line fires that long after its event.']
+  ['enters a zone / leaves a zone', 'pedal', 'The travel between the two "At" values is a zone: one line when the pedal comes in, another when it goes out (2 steps of slack at the edges).'],
+  ['Values', 'all', 'a and b are what the action sends: one value (a), on / off (a / b), a range (a → b), a then b (CC pulse, ~50 ms apart), or velocity and length (Note). Delay: the line fires that long after its event (0-5000 ms); a held line waits on both on and off.']
 ];
-const ACTIONS = [['cc','CC'],['ccpulse','CC pulse (a, then b)'],['cctog','CC toggle'],['clock','MIDI clock… (0.9)'],['sendall','Send all states (0.9)'],['note','Note (0.9)'],['pc','Program change (0.9)'],['layer','Layer (0.9)'],['gen','Generator (0.9)'],['tempo','Tap tempo (0.9)'],['transport','Transport (later)'],['key','Keystroke (later)'],['sysex','SysEx (later)']];
+const ACTIONS = [['cc','CC'],['ccpulse','CC pulse (a, then b)'],['cctog','CC toggle'],['clock','MIDI clock… (0.9)'],['sendall','Send all states'],['note','Note'],['pc','Program change'],['layer','Layer (0.9)'],['gen','Generator (0.9)'],['tempo','Tap tempo (0.9)'],['transport','Transport (later)'],['key','Keystroke (later)'],['sysex','SysEx (later)']];
 // "What does each action do?": [action, tag, what it does, how with each kind of event, example]
 const ACDOC = [
   ['CC', 'now', 'Sends a Control Change: CC number, value, on the line\'s channel.', 'One-time event: sends a. Held: a when the switch goes down, b when it comes up. Continuous: follows the pedal from a (heel) to b (toe) through the line\'s curve; b below a reverses it.', 'continuous → CC 74, 0 → 127 for a filter'],
   ['CC pulse', 'now', 'Sends a, then b 50 ms later: a short button press for the computer.', 'For software that reacts to a CC as a button and needs it released again. Not for continuous.', 'tap release → CC pulse 40, 127 then 0 for "next scene"'],
   ['CC toggle', 'now', 'Remembers on / off: each time sends the other value, a first.', 'Use on press for a latching switch; LED and display show the state. On held it flips when the switch goes down. Unplugged while on: b is sent. In a layer based on another, an inherited line shares its state.', 'press → CC toggle 85, 127 / 0 for a looper'],
   ['MIDI clock…', '0.9', 'Start, stop, start / stop, continue, tap tempo or set tempo (BPM) of the box\'s clock.', 'Sends real-time messages to where MIDI › Clock says. Tap tempo takes the time between taps.', 'SW1 tip tap → clock start / stop'],
-  ['Send all states', '0.9', 'Sends every pedal position and switch state of the current layer at once.', 'So the DAW matches the box after loading a project. Also a button on Pedals now and in Menu › MIDI.', 'long press SW1 ring → send all states'],
-  ['Note', '0.9', 'Note on with velocity a; note off when it ends.', 'Held: on while down. Press: on, off after a set length. Continuous: velocity from the pedal on the next note.', 'held → note C1, velocity 100 for a sampler'],
-  ['Program change', '0.9', 'Sends program a (1-128), optionally with a bank first.', 'One-time events. With a generator list it steps through programs.', 'press → program 5'],
+  ['Send all states', 'now', 'Sends every pedal position and switch state at once (with layers: of the current layer).', 'So the DAW matches the box after loading a project. Also a button on Pedals now and in Menu › MIDI.', 'long press SW1 ring → send all states'],
+  ['Note', 'now', 'Note on: note number, velocity a; note off when it ends.', 'Held: sounds while the switch is down. One-time events: off after b × 10 ms (b = 0: 200 ms). Not for continuous.', 'held → note 36, velocity 100 for a kick in a sampler'],
+  ['Program change', 'now', 'Sends a program change: the number (0-127) on the line\'s channel.', 'One-time events. The display shows "PC n". (Bank select and stepping through programs with a generator come later in 0.9.)', 'press → program 5'],
   ['Layer', '0.9', 'Switches to a layer: next, previous, a fixed one, or back.', 'The layer letter shows on the main page and in the stage view.', 'tap release → next layer, long press → layer A'],
   ['Generator', '0.9', 'Starts, stops, steps or resets a generator (LFO, random, list, counter).', 'A switch can step it (one step per tap) or start a run that plays once or a number of times.', 'long press → start G4 (fade out)'],
   ['Tap tempo', '0.9', 'Sets the box\'s tempo from the time between taps.', 'Generators and the clock can follow it.', 'press → tap tempo'],
@@ -538,7 +538,10 @@ class Component extends DCLogic {
   linesOf(layer, i) { let l = layer, guard = 0; while (l >= 0 && guard++ < 9) { const x = this.state.L[l].lines[i]; if (x) return { lines: x, from: l }; l = this.state.L[l].parent; } return { lines: std(i), from: 0 }; }
   lname(i) { return String.fromCharCode(65 + i) + (LNAMES[i] ? ' · ' + LNAMES[i] : ''); }
   send(msgs, src) { this.setState(s => ({ log: msgs.map(m => m + '   · ' + src).concat(s.log).slice(0, 10) })); }
-  fmt(l, v) { return 'ch ' + (l.ch || 1) + '  CC ' + l.num + ' = ' + v + (l.delay ? '  (' + l.delay + ' ms later)' : ''); }
+  fmt(l, v, off) {
+    const m = l.ac === 'note' ? (off ? 'Note ' + l.num + ' off' : 'Note ' + l.num + ' vel ' + l.a) : l.ac === 'pc' ? 'Program ' + l.num : l.ac === 'sendall' ? 'all states' : 'CC ' + l.num + ' = ' + v;
+    return (l.ac === 'sendall' ? '' : 'ch ' + (l.ch || 1) + '  ') + m + (l.delay ? '  (' + l.delay + ' ms later)' : '');
+  }
   src(i, extra) { const n = this.state.names[i]; return LABELS[i] + (n ? ' ' + n : '') + (extra ? ' ' + extra : '') + ' · layer ' + String.fromCharCode(65 + this.state.layer); }
   movePedal(j, v) {
     const old = this.prevPv[j]; this.prevPv[j] = v;
@@ -549,7 +552,15 @@ class Component extends DCLogic {
       if (l.ev === 'leavetoe' && old > 114 && v <= 114) out.push(this.fmt(l, l.a));
       if (l.ev === 'heel' && old > 4 && v <= 4) out.push(this.fmt(l, l.a));
       if (l.ev === 'leaveheel' && old < 13 && v >= 13) out.push(this.fmt(l, l.a));
+      const lo = l.at === undefined ? 40 : l.at, hi = l.at2 === undefined ? 90 : l.at2, inO = old >= lo && old <= hi, inV = v >= lo && v <= hi;
+      if (l.ev === 'zonein' && !inO && inV) out.push(this.fmt(l, l.a));
+      if (l.ev === 'zoneout' && inO && !inV) out.push(this.fmt(l, l.a));
+      if (l.ev === 'up' && old < (l.at ?? 64) && v >= (l.at ?? 64)) out.push(this.fmt(l, l.a));
+      if (l.ev === 'down' && old > (l.at ?? 64) && v <= (l.at ?? 64)) out.push(this.fmt(l, l.a));
+      const dir = v > old ? 1 : v < old ? -1 : 0, mv = this.moveDir || (this.moveDir = {});
+      if (dir && mv[j] !== dir) { if (l.ev === 'movup' && dir > 0) out.push(this.fmt(l, l.a)); if (l.ev === 'movdown' && dir < 0) out.push(this.fmt(l, l.a)); }
     });
+    { const dir = v > old ? 1 : v < old ? -1 : 0; if (dir) { this.moveDir = this.moveDir || {}; this.moveDir[j] = dir; clearTimeout(this.moveT && this.moveT[j]); this.moveT = this.moveT || {}; this.moveT[j] = setTimeout(() => { this.moveDir[j] = 0; }, 250); } }
     const pv = this.state.pv.slice(); pv[j] = v; this.setState({ pv });
     if (out.length) this.send(out, this.src(j));
   }
@@ -558,7 +569,7 @@ class Component extends DCLogic {
     const evs = kind === 'tap' ? ['hold:on', 'press', 'release', 'hold:off', 'tap'] : ['hold:on', 'press', 'long', 'release', 'hold:off', 'longrel'];
     evs.forEach(e => r.lines.forEach((l, k) => {
       if (e === 'hold:on' && l.ev === 'hold') out.push(this.fmt(l, l.a));
-      else if (e === 'hold:off' && l.ev === 'hold') out.push(this.fmt(l, l.b));
+      else if (e === 'hold:off' && l.ev === 'hold') out.push(this.fmt(l, l.b, true));
       else if (l.ev === e) {
         if (l.ac === 'cctog') { const key = r.from + ':' + i + ':' + k; tog[key] = !tog[key]; out.push(this.fmt(l, tog[key] ? l.a : l.b)); }
         else if (l.ac === 'ccpulse') { out.push(this.fmt(l, l.a)); out.push(this.fmt(Object.assign({}, l, { delay: (l.delay || 0) + 50 }), l.b)); }
@@ -616,7 +627,7 @@ class Component extends DCLogic {
     const evList = pedal ? PEDAL_EV : SW_EV;
     const curLines = r.lines.map((l, k) => ({
       n: k + 1, ev: l.ev, ac: l.ac, num: l.num, a: l.a, b: l.b, curve: l.curve, ch: String(l.ch), delay: l.delay,
-      isCont: l.ev === 'cont', isClock: l.ac === 'clock', clock: l.clock || 'start', setClock: e => this.editLine(k, 'clock', e.target.value), hasAt: ['up', 'down', 'zonein', 'zoneout'].indexOf(l.ev) >= 0, hasZone: l.ev === 'zonein' || l.ev === 'zoneout', at: l.at === undefined ? 64 : l.at, at2: l.at2 === undefined ? 96 : l.at2, setAt: e => this.editLine(k, 'at', +e.target.value), setAt2: e => this.editLine(k, 'at2', +e.target.value), two: l.ev === 'cont' || l.ev === 'hold' || l.ac === 'cctog' || l.ac === 'ccpulse', sep: l.ev === 'cont' ? '→' : l.ac === 'ccpulse' ? 'then' : '/',
+      isCont: l.ev === 'cont', isClock: l.ac === 'clock', clock: l.clock || 'start', setClock: e => this.editLine(k, 'clock', e.target.value), hasAt: ['up', 'down', 'zonein', 'zoneout'].indexOf(l.ev) >= 0, hasZone: l.ev === 'zonein' || l.ev === 'zoneout', at: l.at === undefined ? 64 : l.at, at2: l.at2 === undefined ? 96 : l.at2, setAt: e => this.editLine(k, 'at', +e.target.value), setAt2: e => this.editLine(k, 'at2', +e.target.value), two: l.ac === 'note' ? l.ev !== 'hold' : l.ac !== 'pc' && l.ac !== 'sendall' && (l.ev === 'cont' || l.ev === 'hold' || l.ac === 'cctog' || l.ac === 'ccpulse'), sep: l.ac === 'note' ? 'length' : l.ev === 'cont' ? '→' : l.ac === 'ccpulse' ? 'then' : '/',
       evOpts: evList.map(([v, t]) => ({ v, t })),
       setEv: e => this.editLine(k, 'ev', e.target.value), setAc: e => this.editLine(k, 'ac', e.target.value),
       setNum: e => this.editLine(k, 'num', +e.target.value), setA: e => this.editLine(k, 'a', +e.target.value),
