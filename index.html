@@ -53,6 +53,8 @@
   .card .cap { font-size:12px; color:var(--mute); margin-bottom:6px; }
   .card .note { font-size:12px; color:var(--mute); margin-top:6px; }
   .field { display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:40px; }
+  .kv3 .hint { font-size:14px; color:inherit; }
+  .kv3 { display:grid; grid-template-columns:auto 1fr auto; gap:6px 12px; align-items:center; font-size:14px; } .kv3 > span:nth-child(3n+1) { color:var(--mute); } .kv3 > * { min-height:36px; display:flex; align-items:center; } .kv3 > :nth-child(3n) { justify-content:flex-end; }
   .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; } .kv > span:nth-child(odd) { color:var(--mute); }
   .hint { color:var(--mute); font-size:13px; }
   .live { display:grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap:12px; }
@@ -489,15 +491,18 @@ function renderClock() {
     return el("label", { style: "display:flex; gap:4px; align-items:center" }, cb, CLOCK_DST[l] || l); });
   const run = el("button", { id: "btnClockRun", onclick: async () => { const now = await setValue(P(0x0703), 0, clockLive.run ? 0 : 1); clockLive.run = now; renderClock(); } }, clockLive.run ? "Stop" : "Start");
   run.disabled = !src;
+  for (const c of [srcSel, bpm, run]) { c.style.height = "36px"; c.style.boxSizing = "border-box"; c.style.margin = "0"; }   // 0.9.13: one height
   $("clockUi").replaceChildren(
     el("div", { class: "row", style: "gap:16px; flex-wrap:wrap; align-items:flex-end" },
       el("label", { style: "display:flex; flex-direction:column; gap:4px" }, el("span", { class: "hint" }, "Clock"), srcSel),
       el("label", { style: "display:flex; flex-direction:column; gap:4px" }, el("span", { class: "hint" }, "Tempo (BPM)"), bpm),
-      run, el("span", { id: "clockStatus", style: "font-weight:600" }, clockStatusText())),
+      el("div", { style: "display:flex; flex-direction:column; gap:4px" }, el("span", { class: "hint" }, "Transport"),   // 0.9.13: aligned with the fields
+        el("div", { class: "row", style: "gap:10px" }, run, el("span", { id: "clockStatus", style: "font-weight:600" }, clockStatusText())))),
     el("div", { class: "row", style: "gap:12px; margin-top:10px; flex-wrap:wrap" }, el("span", { class: "hint" }, "Clock and start / stop go to:"), ...outs),
     el("p", { class: "hint", style: "margin:8px 0 0" }, "Internal: the box is the clock (24 ticks per quarter note, always running; start / stop is the transport). ",
-      "Follow: the box measures the clock coming in on that port (the clock itself goes where the routing sends it); start / stop lines still go out to the ports above. ",
-      "Lines with the action \"MIDI clock\" start, stop, tap the tempo or set it; on a pedal, \"set tempo\" sweeps between two tempos. Also in Menu › MIDI › Clock."));
+      "Follow: the box measures the clock coming in on that port (the clock itself goes where the routing sends it). ",
+      "Lines with the action \"Internal clock\" start, stop, tap the tempo or set it (internal clock only); on a pedal, \"set tempo\" sweeps between two tempos. ",
+      "\"MIDI real-time\" lines send start / stop / continue on their own, whatever the clock. Also in Menu › MIDI › Clock."));
 }
 function renderMidi() {
   const pc = P(0x0001);
@@ -657,11 +662,12 @@ function renderInfo() {
   const card = [];
   if (i < 4) {
     card.push(el("div", { class: "cap" }, "The pedal itself · belongs to the jack"));
-    const kv = [el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now)];
+    // 0.9.13: one grid: label | state | control (right), every row the same height and size
     const pc = P(0x0104), pf = P(0x0105), pi = P(0x0101);
-    if (pc) kv.push(el("span", {}, "Calibration"), el("span", { class: "row", style: "gap:8px" }, control(pc, j), pf ? control(pf, j) : ""));
-    card.push(el("div", { class: "kv" }, ...kv));
-    if (pi) card.push(field("Pedal reads backwards", control(pi, j)));
+    const rows = [el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now), el("span")];
+    if (pc) rows.push(el("span", {}, "Calibration"), control(pc, j), pf ? control(pf, j) : el("span"));
+    if (pi) rows.push(el("span", {}, "Pedal reads backwards"), el("span"), control(pi, j));
+    card.push(el("div", { class: "kv3" }, ...rows));
     card.push(el("div", { class: "note" }, "This only corrects the hardware, for every line: turn it on for a pedal that sends its highest value at the heel. Curve and range are set per line."));
   } else {
     card.push(el("div", { class: "cap" }, "The switch itself · belongs to the jack"));

@@ -25,7 +25,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
   <header style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 24px; background: #ffffff; border-bottom: 1px solid #dddad3">
     <img src="../icon-peek.svg" alt="" style="width: 44px; height: 44px; display: block">
     <h1 style="margin: 0; font-size: 19px; font-weight: 700">Sett setup</h1>
-    <span style="font-size: 13px; color: #5f5e5a">demo · simulated box Sett B318 · firmware 0.9.13 + planned</span>
+    <span style="font-size: 13px; color: #5f5e5a">demo · simulated box Sett B318 · firmware 0.9.14 + planned</span>
     <span style="flex: 1"></span>
     <span style="font-size: 13px; color: #5f5e5a">Layer</span>
     <select aria-label="Layer being edited" value="{{layer}}" onChange="{{pickLayer}}"><template data-for="layers" data-as="ly"><option value="{{ly.i}}">{{ly.full}}</option></template></select>
@@ -43,7 +43,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
       </template>
       <div style="margin-top: 14px; padding: 12px; border: 1px dashed #d6d3cb; border-radius: 8px; font-size: 12px; color: #5f5e5a; line-height: 1.5">
         <div style="font-weight: 600; color: #1d1d1b; margin-bottom: 4px">Tags</div>
-        <div><span style="color: #15803d; font-weight: 600">now</span> in firmware 0.9.13</div>
+        <div><span style="color: #15803d; font-weight: 600">now</span> in firmware 0.9.14</div>
         <div><span style="color: #b45309; font-weight: 600">0.9</span> next</div>
         <div><span style="color: #6d28d9; font-weight: 600">later</span> after 1.0</div>
       </div>
@@ -114,13 +114,13 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
             <template data-if="cur.isPedal">
               <div style="border: 1px solid #dddad3; border-radius: 8px; padding: 12px">
                 <div style="font-size: 12px; color: #5f5e5a; margin-bottom: 6px">The pedal itself <span style="color: #15803d">now</span> · same in every layer</div>
-                <div style="display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px">
-                  <span style="color: #5f5e5a">Plugged in</span><span>expression pedal (TRS)</span>
-                  <span style="color: #5f5e5a">Wiring</span><span>wiper on ring, detected</span>
-                  <span style="color: #5f5e5a">Range</span><span>raw 112 – 3980, learned while playing</span>
-                  <span style="color: #5f5e5a">Calibration</span><span>auto · <a href="#forget">Forget</a></span>
+                <div style="display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; font-size: 14px">
+                  <span style="min-height: 36px; display: flex; align-items: center; color: #5f5e5a">Plugged in</span><span style="min-height: 36px; display: flex; align-items: center">expression pedal (TRS)</span><span></span>
+                  <span style="min-height: 36px; display: flex; align-items: center; color: #5f5e5a">Wiring</span><span style="min-height: 36px; display: flex; align-items: center">wiper on ring, detected</span><span></span>
+                  <span style="min-height: 36px; display: flex; align-items: center; color: #5f5e5a">Range</span><span style="min-height: 36px; display: flex; align-items: center">raw 112 – 3980, learned while playing</span><span></span>
+                  <span style="min-height: 36px; display: flex; align-items: center; color: #5f5e5a">Calibration</span><span style="min-height: 36px; display: flex; align-items: center">auto</span><span style="min-height: 36px; display: flex; align-items: center; justify-content: flex-end"><button type="button">Forget</button></span>
+                  <span style="min-height: 36px; display: flex; align-items: center; color: #5f5e5a"><label for="inv">Pedal reads backwards</label></span><span></span><span style="min-height: 36px; display: flex; align-items: center; justify-content: flex-end"><select id="inv"><option>no</option><option>yes</option></select></span>
                 </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; margin-top: 6px"><label for="inv">Pedal reads backwards</label><select id="inv"><option>no</option><option>yes</option></select></div>
                 <div style="font-size: 12px; color: #5f5e5a">This only corrects the hardware, for every line. Curve and range are set per line.</div>
               </div>
             </template>
@@ -347,7 +347,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Long press after</span><span><input type="number" value="600" aria-label="Long press in ms" style="width: 5em"> ms</span></div>
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Pedal stopped after</span><span><input type="number" value="400" min="100" max="2000" step="10" aria-label="Pedal stopped after, in ms" style="width: 5em"> ms</span></div>
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Device number (SysEx)</span><input type="number" value="0" aria-label="Device number" style="width: 4em"></div>
-            <div style="font-size: 13px; color: #5f5e5a; margin-top: 6px">Board E6614104031BB318 · firmware 0.9.13</div>
+            <div style="font-size: 13px; color: #5f5e5a; margin-top: 6px">Board E6614104031BB318 · firmware 0.9.14</div>
           </div>
           <div style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
             <h2 style="margin: 0 0 8px; font-size: 18px">Network</h2>
