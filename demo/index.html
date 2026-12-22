@@ -25,7 +25,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
   <header style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 24px; background: #ffffff; border-bottom: 1px solid #dddad3">
     <img src="../icon-peek.svg" alt="" style="width: 44px; height: 44px; display: block">
     <h1 style="margin: 0; font-size: 19px; font-weight: 700">Sett setup</h1>
-    <span style="font-size: 13px; color: #5f5e5a">demo · simulated box Sett B318 · firmware 0.9.14 + planned</span>
+    <span style="font-size: 13px; color: #5f5e5a">demo · simulated box Sett B318 · firmware 0.9.15 + planned</span>
     <span style="flex: 1"></span>
     <span style="font-size: 13px; color: #5f5e5a">Layer</span>
     <select aria-label="Layer being edited" value="{{layer}}" onChange="{{pickLayer}}"><template data-for="layers" data-as="ly"><option value="{{ly.i}}">{{ly.full}}</option></template></select>
@@ -43,7 +43,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
       </template>
       <div style="margin-top: 14px; padding: 12px; border: 1px dashed #d6d3cb; border-radius: 8px; font-size: 12px; color: #5f5e5a; line-height: 1.5">
         <div style="font-weight: 600; color: #1d1d1b; margin-bottom: 4px">Tags</div>
-        <div><span style="color: #15803d; font-weight: 600">now</span> in firmware 0.9.14</div>
+        <div><span style="color: #15803d; font-weight: 600">now</span> in firmware 0.9.15</div>
         <div><span style="color: #b45309; font-weight: 600">0.9</span> next</div>
         <div><span style="color: #6d28d9; font-weight: 600">later</span> after 1.0</div>
       </div>
@@ -179,7 +179,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
                     <td><select aria-label="Event" value="{{l.ev}}" onChange="{{l.setEv}}"><template data-for="l.evOpts" data-as="o"><option value="{{o.v}}">{{o.t}}</option></template></select></td>
                     <td><select aria-label="Action" value="{{l.ac}}" onChange="{{l.setAc}}"><template data-for="acOpts" data-as="o"><option value="{{o.v}}">{{o.t}}</option></template></select></td>
                     <td><input type="number" aria-label="Number" min="0" max="127" value="{{l.num}}" onChange="{{l.setNum}}" style="width: 4.5em"><template data-if="l.warn"><span title="{{l.warnText}}" aria-label="CC also used by another input" style="color: #b45309; font-weight: 700; margin-left: 3px; cursor: help">⚠</span></template></td>
-                    <td style="white-space: nowrap"><template data-if="l.isClock"><select aria-label="Clock" value="{{l.clock}}" onChange="{{l.setClock}}"><template data-for="clockOpts" data-as="o"><option value="{{o}}">{{o}}</option></template></select> </template><input type="number" aria-label="First value" min="0" max="300" value="{{l.a}}" onChange="{{l.setA}}" style="width: 4.2em"><template data-if="l.two"> <span style="color: #5f5e5a">{{l.sep}}</span> <input type="number" aria-label="Second value" min="0" max="127" value="{{l.b}}" onChange="{{l.setB}}" style="width: 4.2em"></template></td>
+                    <td style="white-space: nowrap"><template data-if="l.isClock"><select aria-label="Clock" value="{{l.clock}}" onChange="{{l.setClock}}"><template data-for="clockOpts" data-as="o"><option value="{{o}}">{{o}}</option></template></select> </template><template data-if="l.isGen"><select aria-label="What the generator does" value="{{l.gmode}}" onChange="{{l.setGmode}}"><template data-for="l.genOpts" data-as="o"><option value="{{o}}">{{o}}</option></template></select> </template><input type="number" aria-label="First value" min="0" max="300" value="{{l.a}}" onChange="{{l.setA}}" style="width: 4.2em"><template data-if="l.two"> <span style="color: #5f5e5a">{{l.sep}}</span> <input type="number" aria-label="Second value" min="0" max="127" value="{{l.b}}" onChange="{{l.setB}}" style="width: 4.2em"></template></td>
                     <td><template data-if="l.isCont"><select aria-label="Curve" value="{{l.curve}}" onChange="{{l.setCurve}}"><option value="linear">linear</option><option value="soft heel">soft heel</option><option value="soft toe">soft toe</option><option value="soft ends">soft ends</option><option value="soft middle">soft middle</option><option value="steps">steps…</option><option value="custom">custom… (later)</option></select></template></td>
                     <td><select aria-label="Channel" value="{{l.ch}}" onChange="{{l.setCh}}"><option value="0">global</option><option value="1">1</option><option value="2">2</option><option value="5">5</option><option value="10">10</option><option value="16">16</option></select></td>
                     <td><select aria-label="Output"><option>routing</option><option>USB 1</option><option>TRS</option><option>network 1</option><option>all</option></select></td>
@@ -248,12 +248,13 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
 
       <template data-if="isGens">
         <section style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
-          <h2 style="margin: 0 0 4px; font-size: 18px">Generators <span style="font-size: 13px; color: #b45309">0.9</span></h2>
-          <p style="margin: 0 0 12px; color: #5f5e5a; font-size: 14px">Values the box makes by itself: LFO, random, lists, counters. 16 generators, any type. Lines start, stop, step or reset them. A generator cycles, or plays once or a set number of times.</p>
+          <h2 style="margin: 0 0 4px; font-size: 18px">Generators <span style="font-size: 13px; color: #15803d">now</span></h2>
+          <p style="margin: 0 0 12px; color: #5f5e5a; font-size: 14px">Four generators G1-G4 make values by themselves: waves (an LFO), random values, lists and counters. They are the same in every layer and keep running when the layer changes. Lines with the action "Generator" start, stop, step, reset or scrub them; a generator cycles, or plays once or a set number of times. Speed: free (seconds) or at the clock tempo (1/32 to 16 bars). Also in Menu › Generators on the box.</p>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start">
             <div>
               <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px">
-                <label style="display: flex; gap: 6px; align-items: center">Shape <select value="{{genShape}}" onChange="{{setShape}}"><option value="sine">sine</option><option value="triangle">triangle</option><option value="saw">saw up</option><option value="square">square</option><option disabled>more shapes later</option></select></label>
+                <label style="display: flex; gap: 6px; align-items: center">Shape <select value="{{genShape}}" onChange="{{setShape}}"><option value="sine">sine</option><option value="triangle">triangle</option><option value="saw">saw up</option><option value="sawdown">saw down</option><option value="square">square</option><option value="pulse25">pulse 25 %</option><option value="pulse75">pulse 75 %</option></select></label>
+                <label style="display: flex; gap: 6px; align-items: center">Start point <select value="{{genPhase}}" onChange="{{setPhase}}"><option value="0">0°</option><option value="45">45°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
                 <label style="display: flex; gap: 6px; align-items: center">Resolution <select value="{{genSteps}}" onChange="{{setSteps}}"><option value="0">smooth</option><option value="64">64 steps</option><option value="32">32 steps</option><option value="16">16 steps</option><option value="8">8 steps</option><option value="4">4 steps</option></select></label>
                 <label style="display: flex; gap: 6px; align-items: center">Plays <select><option>cycling</option><option>once</option><option>2 times</option><option>4 times</option><option>n times…</option></select></label>
               </div>
@@ -269,12 +270,12 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
             </div>
           </div>
           <table style="margin-top: 14px">
-            <thead><tr><th>Generator</th><th>Shape</th><th>Driven by</th><th>Sends</th><th>Glide</th></tr></thead>
+            <thead><tr><th>Generator</th><th>Shape</th><th>Driven by</th><th>Sends</th><th>Speed</th></tr></thead>
             <tbody>
-              <tr><td>G1</td><td>sine, smooth</td><td>time, 1 bar at tap tempo</td><td>CC 74, 20–100</td><td>off</td></tr>
-              <tr><td>G2</td><td>random walk ±10, 16 steps</td><td>SW1 ring: one step per tap</td><td>CC 71, 0–127</td><td>120 ms</td></tr>
-              <tr><td>G3</td><td>list: 1, 5, 8, 12 (up to 32 values)</td><td>P2 tip: next · long press: reset</td><td>program change</td><td>–</td></tr>
-              <tr><td>G4</td><td>saw down, smooth, plays once</td><td>SW1 tip long press: start</td><td>CC 7, 127 → 0 in 4 bars (fade out)</td><td>–</td></tr>
+              <tr><td>G1</td><td>wave: sine, smooth, start 0°</td><td>SW1 tip tap: start / stop</td><td>CC 74, 20–100</td><td>1 bar (clock)</td></tr>
+              <tr><td>G2</td><td>random walk ±10, every step</td><td>SW1 ring: one step per press</td><td>CC 71, 0–127</td><td>–</td></tr>
+              <tr><td>G3</td><td>list: 1, 5, 8, 12 (up to 32 values), ping-pong</td><td>P2 tip: step · long press: reset</td><td>program change</td><td>–</td></tr>
+              <tr><td>G4</td><td>saw down, smooth, plays once</td><td>SW1 tip long press: start</td><td>CC 7, 127 → 0 (fade out)</td><td>4 bars (clock)</td></tr>
             </tbody>
           </table>
         </section>
@@ -347,7 +348,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Long press after</span><span><input type="number" value="600" aria-label="Long press in ms" style="width: 5em"> ms</span></div>
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Pedal stopped after</span><span><input type="number" value="400" min="100" max="2000" step="10" aria-label="Pedal stopped after, in ms" style="width: 5em"> ms</span></div>
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Device number (SysEx)</span><input type="number" value="0" aria-label="Device number" style="width: 4em"></div>
-            <div style="font-size: 13px; color: #5f5e5a; margin-top: 6px">Board E6614104031BB318 · firmware 0.9.14</div>
+            <div style="font-size: 13px; color: #5f5e5a; margin-top: 6px">Board E6614104031BB318 · firmware 0.9.15</div>
           </div>
           <div style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
             <h2 style="margin: 0 0 8px; font-size: 18px">Network</h2>
@@ -481,7 +482,7 @@ const HELP = [
   ['enters a zone / leaves a zone', 'pedal', 'The travel between the two "At" values is a zone: one line when the pedal comes in, another when it goes out (2 steps of slack at the edges).'],
   ['Values', 'all', 'a and b are what the action sends: one value (a), on / off (a / b), a range (a → b), a then b (CC pulse, ~50 ms apart), or velocity and length (Note). Delay: the line fires that long after its event (0-5000 ms); a held line waits on both on and off.']
 ];
-const ACTIONS = [['cc','CC'],['cctog','CC toggle'],['ccpulse','CC pulse (a, then b)'],['note','Note'],['pc','Program change'],['clock','Internal clock…'],['realtime','MIDI real-time'],['gen','Generator (0.9)'],['key','Keystroke (later)'],['sysex','SysEx (later)'],['layer','Layer'],['sendall','Send all states']];
+const ACTIONS = [['cc','CC'],['cctog','CC toggle'],['ccpulse','CC pulse (a, then b)'],['note','Note'],['pc','Program change'],['clock','Internal clock…'],['realtime','MIDI real-time'],['generator','Generator'],['key','Keystroke (later)'],['sysex','SysEx (later)'],['layer','Layer'],['sendall','Send all states']];
 // "What does each action do?": [action, tag, what it does, how with each kind of event, example]
 const ACDOC = [
   ['CC', 'now', 'Sends a Control Change: CC number, value, on the line\'s channel.', 'One-time event: sends a. Held: a when the switch goes down, b when it comes up. Continuous: follows the pedal from a (heel) to b (toe) through the line\'s curve; b below a reverses it.', 'continuous → CC 74, 0 → 127 for a filter'],
@@ -491,14 +492,14 @@ const ACDOC = [
   ['Program change', 'now', 'Sends a program change: the number (0-127) on the line\'s channel.', 'One-time events. The display shows "PC n". (Bank select and stepping through programs with a generator come later in 0.9.)', 'press → program 5'],
   ['Internal clock…', 'now', 'Start, stop, start / stop, continue, tap tempo or set tempo (BPM) of the box\'s internal clock.', 'Start / stop go to the clock ports with the clock; when the box follows another clock these lines do nothing. Tap tempo averages the last taps. Set tempo: one tempo on a switch; on a pedal it sweeps between two tempos.', 'SW1 tip tap → clock start / stop; a pedal → set tempo 60 → 180'],
   ['MIDI real-time', 'now', 'Sends MIDI start, stop, continue, or start / stop (each press the other) on its own.', 'Goes where the pedals\' routing goes, whatever the clock setting: for gear or software that listens to start / stop, also while the box follows another clock.', 'SW1 ring press → real-time start / stop'],
-  ['Generator', '0.9', 'Starts, stops, steps or resets a generator (LFO, random, list, counter).', 'A switch can step it (one step per tap) or start a run that plays once or a number of times.', 'long press → start G4 (fade out)'],
+  ['Generator', 'now', 'Controls generator G1-G4: start, stop, start / stop, runs while held, step, step back, reset, reverse, hold (sample & hold); on a pedal: scrub.', 'Switch events start, stop and step a generator; "runs while held" needs "held: on / off". On a pedal (continuous) the pedal picks the point on the wave, in the list or the range. The generator itself decides what it sends.', 'tap → G1 start / stop; long press → G1 reset; P1 continuous → G2 scrub'],
   ['Transport', 'later', 'Play, stop, record as MIDI Machine Control or DAW-specific messages.', '', 'press → play / stop'],
   ['Keystroke', 'later', 'The box types a key on the computer (USB keyboard).', 'For page turners and software without MIDI learn.', 'press → arrow right (page turn)'],
   ['SysEx', 'later', 'Sends your own SysEx message.', 'For gear that only listens to SysEx.', 'press → patch dump request'],
   ['Layer', 'now', 'Switches to a layer: a fixed one (A-H), next, previous, or back.', 'On held: only while the switch is down (a momentary layer). The letter shows on the main page, with a short message when it changes; pedals send their new lines at once.', 'tap release → next layer, long press → layer A'],
   ['Send all states', 'now', 'Sends every pedal position and switch state at once (with layers: of the current layer).', 'So the DAW matches the box after loading a project. Also a button on Pedals now and in Menu › MIDI.', 'long press SW1 ring → send all states']
 ];
-const NAV = [['live','Pedals now','now'],['inputs','Inputs & lines','now'],['layers','Layers','now'],['gens','Generators','0.9'],['midi','MIDI, ports & routing','now'],['curves','Curves','0.9'],['settings','Settings','now'],['backup','Profiles & backup','']];
+const NAV = [['live','Pedals now','now'],['inputs','Inputs & lines','now'],['layers','Layers','now'],['gens','Generators','now'],['midi','MIDI, ports & routing','now'],['curves','Curves','0.9'],['settings','Settings','now'],['backup','Profiles & backup','']];
 const TAGC = { 'now': '#15803d', '0.9': '#b45309', 'later': '#6d28d9', '': '#5f5e5a' };
 const LNAMES = ['Verse', 'Chorus', 'Solo', '', '', '', '', ''];
 function L(ev, ac, num, a, b, extra) { return Object.assign({ ev, ac, num, a, b, curve: 'linear', ch: 0, delay: 0 }, extra || {}); }
@@ -522,17 +523,20 @@ function curveOf(c, x) {
   if (c === 'steps') return Math.min(1, Math.floor(x * 8) / 7);
   return x;
 }
-function shape(s, x) {
-  if (s === 'triangle') return x < 0.5 ? 2 * x : 2 - 2 * x;
+function shape(s, x) {   // as the firmware (0.9.15): 0 degrees = the start of the shape, sine and triangle start in the middle, rising
+  if (s === 'triangle') return x < 0.25 ? 0.5 + 2 * x : x < 0.75 ? 1.5 - 2 * x : 2 * x - 1.5;
   if (s === 'saw') return x;
+  if (s === 'sawdown') return 1 - x;
   if (s === 'square') return x < 0.5 ? 1 : 0;
-  return 0.5 - 0.5 * Math.cos(2 * Math.PI * x);
+  if (s === 'pulse25') return x < 0.25 ? 1 : 0;
+  if (s === 'pulse75') return x < 0.75 ? 1 : 0;
+  return 0.5 + 0.5 * Math.sin(2 * Math.PI * x);
 }
 class Component extends DCLogic {
   constructor(p) {
     super(p);
     this.state = { section: 'live', sel: 0, layer: 0, L: startLayers(), names: ['FILTER', 'XFADE', '', '', '', '', '', '', '', '', '', '', 'NEXT', 'LOOP'],
-      pv: [64, 0, 0, 0], log: [], tog: {}, genShape: 'sine', genSteps: '0', portCount: '2',
+      pv: [64, 0, 0, 0], log: [], tog: {}, genShape: 'sine', genSteps: '0', genPhase: '0', portCount: '2',
       routes: { 'Pedals>USB 1': 1, 'Pedals>Net 1': 1, 'USB 2>TRS OUT': 1, 'Net 2>TRS OUT': 1, 'TRS IN>USB 2': 1, 'TRS IN>Net 2': 1 } };
     this.prevPv = [64, 0, 0, 0];
   }
@@ -628,7 +632,7 @@ class Component extends DCLogic {
     const evList = pedal ? PEDAL_EV : SW_EV;
     const curLines = r.lines.map((l, k) => ({
       n: k + 1, ev: l.ev, ac: l.ac, num: l.num, a: l.a, b: l.b, curve: l.curve, ch: String(l.ch), delay: l.delay,
-      isCont: l.ev === 'cont', isClock: l.ac === 'clock', clock: l.clock || 'start', setClock: e => this.editLine(k, 'clock', e.target.value), hasAt: ['up', 'down', 'zonein', 'zoneout'].indexOf(l.ev) >= 0, hasZone: l.ev === 'zonein' || l.ev === 'zoneout', at: l.at === undefined ? 64 : l.at, at2: l.at2 === undefined ? 96 : l.at2, setAt: e => this.editLine(k, 'at', +e.target.value), setAt2: e => this.editLine(k, 'at2', +e.target.value), two: l.ac === 'note' ? l.ev !== 'hold' : l.ac !== 'pc' && l.ac !== 'sendall' && (l.ev === 'cont' || l.ev === 'hold' || l.ac === 'cctog' || l.ac === 'ccpulse'), sep: l.ac === 'note' ? 'length' : l.ev === 'cont' ? '→' : l.ac === 'ccpulse' ? 'then' : '/',
+      isCont: l.ev === 'cont', isClock: l.ac === 'clock', clock: l.clock || 'start', setClock: e => this.editLine(k, 'clock', e.target.value), isGen: l.ac === 'generator', gmode: l.gmode || (l.ev === 'cont' ? 'scrub' : 'start / stop'), setGmode: e => this.editLine(k, 'gmode', e.target.value), genOpts: l.ev === 'cont' ? ['scrub'] : ['start', 'stop', 'start / stop', 'runs while held', 'step', 'step back', 'reset to start', 'reverse', 'hold (sample & hold)'], hasAt: ['up', 'down', 'zonein', 'zoneout'].indexOf(l.ev) >= 0, hasZone: l.ev === 'zonein' || l.ev === 'zoneout', at: l.at === undefined ? 64 : l.at, at2: l.at2 === undefined ? 96 : l.at2, setAt: e => this.editLine(k, 'at', +e.target.value), setAt2: e => this.editLine(k, 'at2', +e.target.value), two: l.ac === 'note' ? l.ev !== 'hold' : l.ac !== 'pc' && l.ac !== 'sendall' && (l.ev === 'cont' || l.ev === 'hold' || l.ac === 'cctog' || l.ac === 'ccpulse'), sep: l.ac === 'note' ? 'length' : l.ev === 'cont' ? '→' : l.ac === 'ccpulse' ? 'then' : '/',
       evOpts: evList.map(([v, t]) => ({ v, t })),
       setEv: e => this.editLine(k, 'ev', e.target.value), setAc: e => this.editLine(k, 'ac', e.target.value),
       setNum: e => this.editLine(k, 'num', +e.target.value), setA: e => this.editLine(k, 'a', +e.target.value),
@@ -647,7 +651,7 @@ class Component extends DCLogic {
     }) }));
     const portNames = [['Sett 1', 'Sett B318', 'setup app + pedals'], ['Sett 2', 'Sett B318 2', 'TRS jacks (standard routes)'], ['Sett 3', 'Sett B318 3', 'free'], ['Sett 4', 'Sett B318 4', 'free']];
     const steps = +s.genSteps, pts = [];
-    for (let k = 0; k <= 300; k++) { let x = k / 300; if (steps) x = Math.floor(x * steps) / steps; const y = shape(s.genShape, x); pts.push((10 + k) + ',' + (130 - y * 120).toFixed(1)); }
+    for (let k = 0; k <= 300; k++) { let x = (k / 300 + (+s.genPhase || 0) / 360) % 1; if (k === 300) x = ((+s.genPhase || 0) / 360 + 0.9999) % 1; if (steps) x = Math.floor(x * steps) / steps; const y = shape(s.genShape, x); pts.push((10 + k) + ',' + (130 - y * 120).toFixed(1)); }
     const layerRows = LABELS.map((lab, k) => {
       const rr = this.linesOf(s.layer, k), own = rr.from === s.layer;
       const sw = k >= 4, hasTog = rr.lines.some(x => x.ac === 'cctog');
@@ -697,7 +701,7 @@ class Component extends DCLogic {
         }));
         this.setState(st => ({ log: ['— send all states, layer ' + String.fromCharCode(65 + s.layer) + ' —'].concat(out.reverse(), st.log).slice(0, 14) }));
       },
-      genShape: s.genShape, genSteps: s.genSteps, genPts: pts.join(' '),
+      genShape: s.genShape, genSteps: s.genSteps, genPhase: s.genPhase, genPts: pts.join(' '), setPhase: e => this.setState({ genPhase: e.target.value }),
       setShape: e => this.setState({ genShape: e.target.value }), setSteps: e => this.setState({ genSteps: e.target.value }),
       portCount: s.portCount, setPorts: e => this.setState({ portCount: e.target.value }),
       ports: portNames.slice(0, n).map((p, k) => ({ n: k + 1, usb: p[0], net: p[1], use: p[2] })),
