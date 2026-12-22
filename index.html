@@ -185,6 +185,7 @@
     <section data-sec="midi">
       <h2>MIDI</h2>
       <div class="row" style="margin-bottom:14px" id="midiTop"></div>
+      <div id="clockBox" class="hidden" style="margin-bottom:16px"><h3>Clock</h3><div id="clockUi"></div></div>
       <h3>Port names</h3>
       <p class="hint" style="margin:0 0 8px">How the ports show up on the computer. "#" = the box ID. USB names change when the box connects again (unplug it, or change USB power); network names at the next power-up. Routing decides what each port carries.</p>
       <div style="overflow-x:auto; margin-bottom:16px"><table id="portNames"></table></div>
@@ -445,7 +446,7 @@ function render() {
   renderInputs();
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
-  const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606]);
+  const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703]);
   const LABEL = { 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
   for (const p of params) {
@@ -468,10 +469,41 @@ function render() {
   refreshLiveNames();
   show(section);
 }
+// ---------- MIDI clock (firmware 0.9.5) ----------
+let clockLive = { run: 0, bpm10: 0 };
+const CLOCK_DST = { u1: "USB 1", u2: "USB 2", n1: "Net 1", n2: "Net 2", tr: "TRS OUT" };
+function clockStatusText() {
+  const src = values[0x0700] ? values[0x0700][0] : 0;
+  if (!src) return "The clock is off: start / stop and tempo lines do nothing.";
+  const b = clockLive.bpm10 || (values[0x0701] ? values[0x0701][0] * 10 : 0);
+  const t = b ? `${(b / 10).toFixed(1)} BPM` : (src >= 2 ? "no clock coming in" : "");
+  return `${clockLive.run ? "Running" : "Stopped"} · ${t}`;
+}
+function renderClock() {
+  const ps = P(0x0700); $("clockBox").classList.toggle("hidden", !ps); if (!ps) return;
+  const src = values[0x0700][0], pt = P(0x0701), po = P(0x0702);
+  const srcSel = control(ps, 0, () => renderClock()); srcSel.setAttribute("aria-label", "Clock source"); srcSel.id = "selClock";
+  const bpm = control(pt, 0); bpm.id = "inBpm"; bpm.setAttribute("aria-label", "Tempo in BPM"); bpm.style.width = "5em"; bpm.disabled = src >= 2;
+  const outs = po.labels.map((l, d) => { const cb = el("input", { type: "checkbox", "aria-label": `Clock to ${CLOCK_DST[l] || l}` }); cb.checked = (values[0x0702][0] >> d) & 1;
+    cb.onchange = async () => { const v = cb.checked ? values[0x0702][0] | (1 << d) : values[0x0702][0] & ~(1 << d); cb.checked = (await setValue(po, 0, v) >> d) & 1; };
+    return el("label", { style: "display:flex; gap:4px; align-items:center" }, cb, CLOCK_DST[l] || l); });
+  const run = el("button", { id: "btnClockRun", onclick: async () => { const now = await setValue(P(0x0703), 0, clockLive.run ? 0 : 1); clockLive.run = now; renderClock(); } }, clockLive.run ? "Stop" : "Start");
+  run.disabled = !src;
+  $("clockUi").replaceChildren(
+    el("div", { class: "row", style: "gap:16px; flex-wrap:wrap; align-items:flex-end" },
+      el("label", { style: "display:flex; flex-direction:column; gap:4px" }, el("span", { class: "hint" }, "Clock"), srcSel),
+      el("label", { style: "display:flex; flex-direction:column; gap:4px" }, el("span", { class: "hint" }, "Tempo (BPM)"), bpm),
+      run, el("span", { id: "clockStatus", style: "font-weight:600" }, clockStatusText())),
+    el("div", { class: "row", style: "gap:12px; margin-top:10px; flex-wrap:wrap" }, el("span", { class: "hint" }, "Clock and start / stop go to:"), ...outs),
+    el("p", { class: "hint", style: "margin:8px 0 0" }, "Internal: the box is the clock (24 ticks per quarter note, always running; start / stop is the transport). ",
+      "Follow: the box measures the clock coming in on that port (the clock itself goes where the routing sends it); start / stop lines still go out to the ports above. ",
+      "Lines with the action \"MIDI clock\" start, stop, tap the tempo or set it; on a pedal, \"set tempo\" sweeps between two tempos. Also in Menu › MIDI › Clock."));
+}
 function renderMidi() {
   const pc = P(0x0001);
   $("midiTop").replaceChildren(...(pc ? [el("label", { class: "row", style: "gap:8px" }, "Global channel", control(pc, 0))] : []),
     el("span", { class: "hint" }, "Lines on \"global\" use this channel; a line can have its own."));
+  renderClock();
   // port names (0.8.1): one row per port, USB and network side by side
   const pp = P(0x0500);
   if (pp) {
@@ -523,9 +555,9 @@ const EV_WHEN = { held: "Sends a when the switch goes down and b when it comes u
   movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
   stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
   stopup: "As \"stops moving\", but only when the movement went toe-wards last.", stopdown: "As \"stops moving\", but only when the movement went heel-wards last." };
-const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", pc: "Program change", sendall: "Send all states", layer: "Layer" };
+const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "MIDI clock" };
 const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
-  note: "Note on with velocity a; off on release (held) or after b × 10 ms.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back." };
+  note: "Note on with velocity a; off on release (held) or after b × 10 ms.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back.", clock: "Start, stop, continue, tap tempo or set the tempo of the box's MIDI clock." };
 const CC_ACTIONS = ["cc", "cctoggle", "ccpulse"];
 // "What does each action do?" panel: [action, what it does, per kind of event, example]
 const AC_DOC = {
@@ -549,7 +581,11 @@ const AC_DOC = {
        "A long press on SW1 ring → Send all states."],
   layer: ["Switches to another layer: a fixed one (A-H), the next or previous one of the layers in use, or back to the one before.",
        "On \"held: on / off\" the layer holds only while the switch is down, then it goes back (a momentary layer). The box shows the letter on the main page and a short message when it changes. Pedals send their new lines at once.",
-       "SW1 tip: tap release → Layer next, long press → Layer A. Or one switch per layer."] };
+       "SW1 tip: tap release → Layer next, long press → Layer A. Or one switch per layer."],
+  clock: ["Controls the box's MIDI clock (MIDI › Clock): start, stop, start / stop, continue, tap tempo, or set tempo.",
+       "Start / stop / continue send FA / FC / FB to the clock ports, also when the box follows another clock. Tap tempo averages the last taps (a pause of 2 s starts again). Set tempo on a switch jumps to one tempo; on a pedal (continuous) it sweeps from the first to the second tempo. Tap and set tempo only change the internal clock.",
+       "SW1 tip: tap release → MIDI clock start / stop; long press → tap tempo. A pedal: continuous → set tempo 60 → 180."] };
+const CLOCK_MODE = ["start", "stop", "start / stop", "continue", "tap tempo", "set tempo"];
 const LAYER_TARGET = ["A", "B", "C", "D", "E", "F", "G", "H", "next", "previous", "back"];
 const SW_EVENTS = ["held", "onoff", "press", "release", "tap", "dtap", "long", "longrel"],
   PEDAL_EVENTS = ["cont", "toe", "leavetoe", "heel", "leaveheel", "up", "down", "zonein", "zoneout", "moveup", "movedown", "stop", "stopup", "stopdown"];
@@ -677,8 +713,8 @@ function renderInputs() {
     const evSel = el("select", { class: "ev", "aria-label": "Event" }, el("option", { value: 0 }, EV_LABEL["-"]), ...allowed.filter(n => n !== "onoff" || evName === "onoff").map(n => el("option", { value: ev.indexOf(n) }, EV_LABEL[n] || n))); evSel.value = v[0];
     const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...ac.map((n, i) => i ? el("option", { value: i }, AC_LABEL[n] || n) : null).filter(Boolean)); acSel.value = v[1] || 1;
     const num = (val, min = 0, max = 127, aria = "") => el("input", { type: "number", min, max, value: val, "aria-label": aria });
-    const isLayer = acName === "layer";
-    const isNote = acName === "note", isPc = acName === "pc", isAll = acName === "sendall" || isLayer, isZone = evName === "zonein" || evName === "zoneout";
+    const isLayer = acName === "layer", isClock = acName === "clock";
+    const isNote = acName === "note", isPc = acName === "pc", isAll = acName === "sendall" || isLayer || isClock, isZone = evName === "zonein" || evName === "zoneout";
     const cc = num(v[2], 0, 127, isNote ? "Note number" : isPc ? "Program" : "CC number"), a = num(v[3], 0, 127, isNote ? "Velocity" : "First value"),
       b = num(v[4], 0, 127, isNote ? "Length (x 10 ms)" : "Second value"), at = num(v[6], 0, 127, isZone ? "Zone from" : "At value"), hi = num(v[10] ?? 127, 0, 127, "Zone to");
     const dMs = v.length >= 13 ? ((v[11] & 0x7F) | ((v[12] & 0x7F) << 7)) * 10 : 0;
@@ -702,6 +738,9 @@ function renderInputs() {
       }
       if (fresh && nv[0] && v[0] && ["zonein", "zoneout"].includes(ev[nv[0]]) && !["zonein", "zoneout"].includes(evName)) { nv[6] = 40; nv[10] = 90; }
       if (ac[nv[1]] === "layer" && acName !== "layer") nv[2] = 8;   // a new "Layer" line: next layer
+      if (ac[nv[1]] === "clock" && acName !== "clock") {  // a new "MIDI clock" line: start / stop (continuous: set tempo 60 -> 180)
+        if (ev[nv[0]] === "cont") { nv[2] = 5; nv[3] = 60; nv[6] = 0; nv[4] = 180 & 127; nv[10] = 180 >> 7; } else nv[2] = 2;
+      }
       if (!nv[0]) nv = Array(13).fill(0);       // "— (no line)" removes it
       nv[9] = nv[0] ? Math.max(2, Math.min(32, nv[9] || 8)) : 0;
       const inp = lineInput, prev = values[0x0400].slice(inp * 8, inp * 8 + 8).map(x => x && x.slice());
@@ -713,11 +752,18 @@ function renderInputs() {
     };
     evSel.onchange = () => save(true);
     for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay]) f.onchange = () => save(false);
-    const vals = el("td", { style: "white-space:nowrap" }, ...(isPc || isAll ? [] : [a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : [])]));
+    const cmode = el("select", { class: "ac", "aria-label": "Clock mode" }, ...CLOCK_MODE.map((t, q) => evName === "cont" && q !== 5 ? null : el("option", { value: q }, t)).filter(Boolean)); cmode.value = Math.min(v[2], 5); cmode.disabled = empty;
+    cmode.onchange = () => { cc.value = cmode.value; save(false); };
+    const bpm1 = el("input", { type: "number", min: 30, max: 300, value: (v[3] | ((v[6] || 0) << 7)) || 120, "aria-label": "Tempo (BPM)" }), bpm2 = el("input", { type: "number", min: 30, max: 300, value: (v[4] | ((v[10] ?? 0) << 7)) || 180, "aria-label": "Second tempo (BPM)" });
+    bpm1.style.width = bpm2.style.width = "3.6em";
+    const bpmSave = () => { const t1 = Math.max(30, Math.min(300, +bpm1.value | 0)), t2 = Math.max(30, Math.min(300, +bpm2.value | 0)); a.value = t1 & 127; at.value = t1 >> 7; b.value = t2 & 127; hi.value = t2 >> 7; save(false); };
+    bpm1.onchange = bpm2.onchange = bpmSave;
+    const clockVals = isClock && v[2] === 5 ? (evName === "cont" ? [bpm1, " ", el("span", { class: "hint" }, "→"), " ", bpm2, " ", el("span", { class: "hint" }, "BPM")] : [bpm1, " ", el("span", { class: "hint" }, "BPM")]) : [];
+    const vals = el("td", { style: "white-space:nowrap" }, ...(isClock ? clockVals : isPc || isAll ? [] : [a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : [])]));
     const users = empty || !CC_ACTIONS.includes(acName) ? [] : ccUsers(v[2], effCh(v), lineInput);
     const tgt = el("select", { class: "ac", "aria-label": "Layer to go to" }, ...LAYER_TARGET.map((t, q) => el("option", { value: q }, t))); tgt.value = Math.min(v[2], 10); tgt.disabled = empty;
     tgt.onchange = () => { cc.value = tgt.value; save(false); };
-    const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
+    const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
     const tds = [el("td", { class: "hint" }, String(pos + 1)), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), ccTd, vals];
     if (cv.length && !sw) tds.push(el("td", { style: "white-space:nowrap" }, ...(evName === "cont" ? [cvSel, ...(cv[v[8]] === "steps" ? [" ", steps] : [])] : [])));
     tds.push(el("td", {}, isAll ? "" : ch));
@@ -743,7 +789,7 @@ function renderInputs() {
     el("div", { class: "hrow" }, el("b", {}, "Number"), el("span", {}, "The CC number, note number or program, 0-127. Each input starts with its own CC (PEDAL 1-4: 21-24, switches 40-49); templates use 102-119 for their extra lines.")),
     el("div", { class: "hrow" }, el("b", {}, "Delay"), el("span", {}, "Waits this long before the line sends (0-5000 ms, steps of 10). For a held line both the on and the off wait. Lines on the same event can be spread out in time this way.")),
     el("div", { class: "hrow" }, el("b", {}, "Channel"), el("span", {}, "\"global\" = the channel set in MIDI (and Menu › MIDI on the box); or 1-16 for this line only.")),
-    el("div", { class: "hrow" }, el("b", {}, "More actions"), el("span", {}, "MIDI clock, tap tempo and generators come in the next 0.9 updates.")));
+    el("div", { class: "hrow" }, el("b", {}, "More actions"), el("span", {}, "Generators come in the next 0.9 update.")));
 }
 $("btnHelp").onclick = () => { $("evHelp").classList.toggle("hidden"); $("acHelp").classList.add("hidden"); };
 $("btnAcHelp").onclick = () => { $("acHelp").classList.toggle("hidden"); $("evHelp").classList.add("hidden"); };
@@ -874,6 +920,16 @@ function notify(r) {
     if (r.more() && P(0x0600)) {                  // 0.9.2: the active layer (changed by a foot / the menu)
       const lx = r.b();
       if (values[0x0600] && values[0x0600][0] !== lx && !layerBusy) { values[0x0600][0] = lx; refreshLayerLines().then(() => { renderLayerPick(); renderInputs(); renderLayers(); }); }
+      if (r.more() && P(0x0700)) {                 // 0.9.5: transport and tempo
+        const run = r.b(), b10 = r.w();
+        if (run !== clockLive.run || b10 !== clockLive.bpm10) {
+          const runChanged = run !== clockLive.run; clockLive = { run, bpm10: b10 };
+          if (values[0x0701] && b10 && (values[0x0700][0] === 1)) values[0x0701][0] = Math.round(b10 / 10);
+          const st = $("clockStatus"); if (st) st.textContent = clockStatusText();
+          const bi = $("inBpm"); if (bi && document.activeElement !== bi && values[0x0701]) bi.value = values[0x0701][0];
+          if (runChanged) { const rb = $("btnClockRun"); if (rb) rb.textContent = run ? "Stop" : "Start"; }
+        }
+      }
     }
     if (cc !== 0x7F && k !== lastSent) {
       if (lastSent) { sent.unshift(`CC ${cc} = ${val}   · ${new Date().toLocaleTimeString()}`); sent = sent.slice(0, 10);
