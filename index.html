@@ -54,7 +54,7 @@
   .card .note { font-size:12px; color:var(--mute); margin-top:6px; }
   .field { display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:40px; }
   .kv3 .hint { font-size:14px; color:inherit; }
-  .kv3 { display:grid; grid-template-columns:auto 1fr auto; gap:6px 12px; align-items:center; font-size:14px; } .kv3 > span:nth-child(3n+1) { color:var(--mute); } .kv3 > * { min-height:36px; display:flex; align-items:center; } .kv3 > :nth-child(3n) { justify-content:flex-end; }
+  .kv3 { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; align-items:center; font-size:14px; } .kv3 > span:nth-child(odd) { color:var(--mute); } .kv3 > * { min-height:36px; display:flex; align-items:center; }
   .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; } .kv > span:nth-child(odd) { color:var(--mute); }
   .hint { color:var(--mute); font-size:13px; }
   .live { display:grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap:12px; }
@@ -662,11 +662,11 @@ function renderInfo() {
   const card = [];
   if (i < 4) {
     card.push(el("div", { class: "cap" }, "The pedal itself · belongs to the jack"));
-    // 0.9.13: one grid: label | state | control (right), every row the same height and size
+    // 0.9.15: two columns: label | value (a control right next to its value, the switch under it)
     const pc = P(0x0104), pf = P(0x0105), pi = P(0x0101);
-    const rows = [el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now), el("span")];
-    if (pc) rows.push(el("span", {}, "Calibration"), control(pc, j), pf ? control(pf, j) : el("span"));
-    if (pi) rows.push(el("span", {}, "Pedal reads backwards"), el("span"), control(pi, j));
+    const rows = [el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now)];
+    if (pc) rows.push(el("span", {}, "Calibration"), el("span", { class: "row", style: "gap:10px" }, control(pc, j), pf ? control(pf, j) : ""));
+    if (pi) rows.push(el("span", {}, "Pedal reads backwards"), el("span", {}, control(pi, j)));
     card.push(el("div", { class: "kv3" }, ...rows));
     card.push(el("div", { class: "note" }, "This only corrects the hardware, for every line: turn it on for a pedal that sends its highest value at the heel. Curve and range are set per line."));
   } else {
