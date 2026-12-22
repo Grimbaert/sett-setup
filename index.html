@@ -555,9 +555,10 @@ const EV_WHEN = { held: "Sends a when the switch goes down and b when it comes u
   movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
   stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
   stopup: "When a toe-wards movement ends: the pedal rests, or turns back heel-wards (4 steps).", stopdown: "When a heel-wards movement ends: the pedal rests, or turns back toe-wards (4 steps)." };
-const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "MIDI clock" };
+const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time" };
 const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
-  note: "Note on with velocity a; off on release (held) or after b × 10 ms.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back.", clock: "Start, stop, continue, tap tempo or set the tempo of the box's MIDI clock." };
+  note: "Note on with velocity a; off on release (held) or after b × 10 ms.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back.", clock: "Start, stop, continue, tap tempo or set the tempo of the box's internal clock (nothing when the box follows another clock).",
+  realtime: "Sends MIDI start, stop or continue on its own, where the pedals' routing goes." };
 const CC_ACTIONS = ["cc", "cctoggle", "ccpulse"];
 // "What does each action do?" panel: [action, what it does, per kind of event, example]
 const AC_DOC = {
@@ -582,10 +583,14 @@ const AC_DOC = {
   layer: ["Switches to another layer: a fixed one (A-H), the next or previous one of the layers in use, or back to the one before.",
        "On \"held: on / off\" the layer holds only while the switch is down, then it goes back (a momentary layer). The box shows the letter on the main page and a short message when it changes. Pedals send their new lines at once.",
        "SW1 tip: tap release → Layer next, long press → Layer A. Or one switch per layer."],
-  clock: ["Controls the box's MIDI clock (MIDI › Clock): start, stop, start / stop, continue, tap tempo, or set tempo.",
-       "Start / stop / continue send FA / FC / FB to the clock ports, also when the box follows another clock. Tap tempo averages the last taps (a pause of 2 s starts again). Set tempo on a switch jumps to one tempo; on a pedal (continuous) it sweeps from the first to the second tempo. Tap and set tempo only change the internal clock.",
-       "SW1 tip: tap release → MIDI clock start / stop; long press → tap tempo. A pedal: continuous → set tempo 60 → 180."] };
+  clock: ["Controls the box's internal clock (MIDI › Clock set to internal): start, stop, start / stop, continue, tap tempo, or set tempo.",
+       "Start / stop / continue go to the clock ports with the clock. When the box follows another clock (or the clock is off) these lines do nothing: the other clock decides. Tap tempo averages the last taps (a pause of 2 s starts again). Set tempo on a switch jumps to one tempo; on a pedal (continuous) it sweeps from the first to the second tempo.",
+       "SW1 tip: tap release → internal clock start / stop; long press → tap tempo. A pedal: continuous → set tempo 60 → 180."],
+  realtime: ["Sends a MIDI real-time message on its own: start, stop, continue, or start / stop (each press the other one).",
+       "It goes where the pedals' routing sends pedal messages, whatever the clock setting. For gear or software that listens to start / stop, for example while the box follows another clock.",
+       "SW1 ring: press → MIDI real-time start / stop."] };
 const CLOCK_MODE = ["start", "stop", "start / stop", "continue", "tap tempo", "set tempo"];
+const RT_MODE = ["start", "stop", "continue", "start / stop"];
 const LAYER_TARGET = ["A", "B", "C", "D", "E", "F", "G", "H", "next", "previous", "back"];
 const SW_EVENTS = ["held", "onoff", "press", "release", "tap", "dtap", "long", "longrel"],
   PEDAL_EVENTS = ["cont", "toe", "leavetoe", "heel", "leaveheel", "up", "down", "zonein", "zoneout", "moveup", "movedown", "stop", "stopup", "stopdown"];
@@ -714,8 +719,8 @@ function renderInputs() {
     const evSel = el("select", { class: "ev", "aria-label": "Event" }, el("option", { value: 0 }, EV_LABEL["-"]), ...allowed.filter(n => n !== "onoff" || evName === "onoff").map(n => el("option", { value: ev.indexOf(n) }, EV_LABEL[n] || n))); evSel.value = v[0];
     const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...ac.map((n, i) => i ? el("option", { value: i }, AC_LABEL[n] || n) : null).filter(Boolean)); acSel.value = v[1] || 1;
     const num = (val, min = 0, max = 127, aria = "") => el("input", { type: "number", min, max, value: val, "aria-label": aria });
-    const isLayer = acName === "layer", isClock = acName === "clock";
-    const isNote = acName === "note", isPc = acName === "pc", isAll = acName === "sendall" || isLayer || isClock, isZone = evName === "zonein" || evName === "zoneout";
+    const isLayer = acName === "layer", isClock = acName === "clock", isRt = acName === "realtime";
+    const isNote = acName === "note", isPc = acName === "pc", isAll = acName === "sendall" || isLayer || isClock || isRt, isZone = evName === "zonein" || evName === "zoneout";
     const cc = num(v[2], 0, 127, isNote ? "Note number" : isPc ? "Program" : "CC number"), a = num(v[3], 0, 127, isNote ? "Velocity" : "First value"),
       b = num(v[4], 0, 127, isNote ? "Length (x 10 ms)" : "Second value"), at = num(v[6], 0, 127, isZone ? "Zone from" : "At value"), hi = num(v[10] ?? 127, 0, 127, "Zone to");
     const dMs = v.length >= 13 ? ((v[11] & 0x7F) | ((v[12] & 0x7F) << 7)) * 10 : 0;
@@ -739,6 +744,7 @@ function renderInputs() {
       }
       if (fresh && nv[0] && v[0] && ["zonein", "zoneout"].includes(ev[nv[0]]) && !["zonein", "zoneout"].includes(evName)) { nv[6] = 40; nv[10] = 90; }
       if (ac[nv[1]] === "layer" && acName !== "layer") nv[2] = 8;   // a new "Layer" line: next layer
+      if (ac[nv[1]] === "realtime" && acName !== "realtime") nv[2] = 3;   // a new real-time line: start / stop
       if (ac[nv[1]] === "clock" && acName !== "clock") {  // a new "MIDI clock" line: start / stop (continuous: set tempo 60 -> 180)
         if (ev[nv[0]] === "cont") { nv[2] = 5; nv[3] = 60; nv[6] = 0; nv[4] = 180 & 127; nv[10] = 180 >> 7; } else nv[2] = 2;
       }
@@ -764,7 +770,9 @@ function renderInputs() {
     const users = empty || !CC_ACTIONS.includes(acName) ? [] : ccUsers(v[2], effCh(v), lineInput);
     const tgt = el("select", { class: "ac", "aria-label": "Layer to go to" }, ...LAYER_TARGET.map((t, q) => el("option", { value: q }, t))); tgt.value = Math.min(v[2], 10); tgt.disabled = empty;
     tgt.onchange = () => { cc.value = tgt.value; save(false); };
-    const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
+    const rmode = el("select", { class: "ac", "aria-label": "Real-time message" }, ...RT_MODE.map((t, q) => el("option", { value: q }, t))); rmode.value = Math.min(v[2], 3); rmode.disabled = empty;
+    rmode.onchange = () => { cc.value = rmode.value; save(false); };
+    const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isRt ? [rmode] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
     const tds = [el("td", { class: "hint" }, String(pos + 1)), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), ccTd, vals];
     if (cv.length && !sw) tds.push(el("td", { style: "white-space:nowrap" }, ...(evName === "cont" ? [cvSel, ...(cv[v[8]] === "steps" ? [" ", steps] : [])] : [])));
     tds.push(el("td", {}, isAll ? "" : ch));
