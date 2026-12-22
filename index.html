@@ -555,6 +555,7 @@ const EV_WHEN = { held: "Sends a when the switch goes down and b when it comes u
   movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
   stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
   stopup: "When a toe-wards movement ends: the pedal rests, or turns back heel-wards (4 steps).", stopdown: "When a heel-wards movement ends: the pedal rests, or turns back toe-wards (4 steps)." };
+const AC_ORDER = ["cc", "cctoggle", "ccpulse", "note", "pc", "clock", "realtime", "layer", "sendall"];   // 0.9.13: the order in the action list
 const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time" };
 const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
   note: "Note on with velocity a; off on release (held) or after b × 10 ms.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back.", clock: "Start, stop, continue, tap tempo or set the tempo of the box's internal clock (nothing when the box follows another clock).",
@@ -717,7 +718,7 @@ function renderInputs() {
     const idx = lineInput * 8 + k, v = lineAt(k);
     const evName = ev[v[0]] || "-", acName = ac[v[1]] || "-";
     const evSel = el("select", { class: "ev", "aria-label": "Event" }, el("option", { value: 0 }, EV_LABEL["-"]), ...allowed.filter(n => n !== "onoff" || evName === "onoff").map(n => el("option", { value: ev.indexOf(n) }, EV_LABEL[n] || n))); evSel.value = v[0];
-    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...ac.map((n, i) => i ? el("option", { value: i }, AC_LABEL[n] || n) : null).filter(Boolean)); acSel.value = v[1] || 1;
+    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...AC_ORDER.map(n => ac.indexOf(n)).concat(ac.map((n, i) => i).filter(i => i && !AC_ORDER.includes(ac[i]))).filter(i => i > 0).map(i => el("option", { value: i }, AC_LABEL[ac[i]] || ac[i]))); acSel.value = v[1] || 1;
     const num = (val, min = 0, max = 127, aria = "") => el("input", { type: "number", min, max, value: val, "aria-label": aria });
     const isLayer = acName === "layer", isClock = acName === "clock", isRt = acName === "realtime";
     const isNote = acName === "note", isPc = acName === "pc", isAll = acName === "sendall" || isLayer || isClock || isRt, isZone = evName === "zonein" || evName === "zoneout";

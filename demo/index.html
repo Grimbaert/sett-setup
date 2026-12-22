@@ -25,7 +25,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
   <header style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 24px; background: #ffffff; border-bottom: 1px solid #dddad3">
     <img src="../icon-peek.svg" alt="" style="width: 44px; height: 44px; display: block">
     <h1 style="margin: 0; font-size: 19px; font-weight: 700">Sett setup</h1>
-    <span style="font-size: 13px; color: #5f5e5a">demo · simulated box Sett B318 · firmware 0.9.12 + planned</span>
+    <span style="font-size: 13px; color: #5f5e5a">demo · simulated box Sett B318 · firmware 0.9.13 + planned</span>
     <span style="flex: 1"></span>
     <span style="font-size: 13px; color: #5f5e5a">Layer</span>
     <select aria-label="Layer being edited" value="{{layer}}" onChange="{{pickLayer}}"><template data-for="layers" data-as="ly"><option value="{{ly.i}}">{{ly.full}}</option></template></select>
@@ -43,7 +43,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
       </template>
       <div style="margin-top: 14px; padding: 12px; border: 1px dashed #d6d3cb; border-radius: 8px; font-size: 12px; color: #5f5e5a; line-height: 1.5">
         <div style="font-weight: 600; color: #1d1d1b; margin-bottom: 4px">Tags</div>
-        <div><span style="color: #15803d; font-weight: 600">now</span> in firmware 0.9.12</div>
+        <div><span style="color: #15803d; font-weight: 600">now</span> in firmware 0.9.13</div>
         <div><span style="color: #b45309; font-weight: 600">0.9</span> next</div>
         <div><span style="color: #6d28d9; font-weight: 600">later</span> after 1.0</div>
       </div>
@@ -347,7 +347,7 @@ td{padding:6px 6px;border-bottom:1px solid #ecebe6;vertical-align:middle;font-si
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Long press after</span><span><input type="number" value="600" aria-label="Long press in ms" style="width: 5em"> ms</span></div>
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Pedal stopped after</span><span><input type="number" value="400" min="100" max="2000" step="10" aria-label="Pedal stopped after, in ms" style="width: 5em"> ms</span></div>
             <div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px"><span>Device number (SysEx)</span><input type="number" value="0" aria-label="Device number" style="width: 4em"></div>
-            <div style="font-size: 13px; color: #5f5e5a; margin-top: 6px">Board E6614104031BB318 · firmware 0.9.12</div>
+            <div style="font-size: 13px; color: #5f5e5a; margin-top: 6px">Board E6614104031BB318 · firmware 0.9.13</div>
           </div>
           <div style="background: #fff; border: 1px solid #dddad3; border-radius: 10px; padding: 16px 20px">
             <h2 style="margin: 0 0 8px; font-size: 18px">Network</h2>
@@ -481,22 +481,22 @@ const HELP = [
   ['enters a zone / leaves a zone', 'pedal', 'The travel between the two "At" values is a zone: one line when the pedal comes in, another when it goes out (2 steps of slack at the edges).'],
   ['Values', 'all', 'a and b are what the action sends: one value (a), on / off (a / b), a range (a → b), a then b (CC pulse, ~50 ms apart), or velocity and length (Note). Delay: the line fires that long after its event (0-5000 ms); a held line waits on both on and off.']
 ];
-const ACTIONS = [['cc','CC'],['ccpulse','CC pulse (a, then b)'],['cctog','CC toggle'],['clock','Internal clock…'],['sendall','Send all states'],['note','Note'],['pc','Program change'],['layer','Layer'],['gen','Generator (0.9)'],['realtime','MIDI real-time'],['key','Keystroke (later)'],['sysex','SysEx (later)']];
+const ACTIONS = [['cc','CC'],['cctog','CC toggle'],['ccpulse','CC pulse (a, then b)'],['note','Note'],['pc','Program change'],['clock','Internal clock…'],['realtime','MIDI real-time'],['gen','Generator (0.9)'],['key','Keystroke (later)'],['sysex','SysEx (later)'],['layer','Layer'],['sendall','Send all states']];
 // "What does each action do?": [action, tag, what it does, how with each kind of event, example]
 const ACDOC = [
   ['CC', 'now', 'Sends a Control Change: CC number, value, on the line\'s channel.', 'One-time event: sends a. Held: a when the switch goes down, b when it comes up. Continuous: follows the pedal from a (heel) to b (toe) through the line\'s curve; b below a reverses it.', 'continuous → CC 74, 0 → 127 for a filter'],
-  ['CC pulse', 'now', 'Sends a, then b 50 ms later: a short button press for the computer.', 'For software that reacts to a CC as a button and needs it released again. Not for continuous.', 'tap release → CC pulse 40, 127 then 0 for "next scene"'],
   ['CC toggle', 'now', 'Remembers on / off: each time sends the other value, a first.', 'Use on press for a latching switch; LED and display show the state. On held it flips when the switch goes down. Unplugged while on: b is sent. In a layer based on another, an inherited line shares its state.', 'press → CC toggle 85, 127 / 0 for a looper'],
-  ['Internal clock…', 'now', 'Start, stop, start / stop, continue, tap tempo or set tempo (BPM) of the box\'s internal clock.', 'Start / stop go to the clock ports with the clock; when the box follows another clock these lines do nothing. Tap tempo averages the last taps. Set tempo: one tempo on a switch; on a pedal it sweeps between two tempos.', 'SW1 tip tap → clock start / stop; a pedal → set tempo 60 → 180'],
-  ['Send all states', 'now', 'Sends every pedal position and switch state at once (with layers: of the current layer).', 'So the DAW matches the box after loading a project. Also a button on Pedals now and in Menu › MIDI.', 'long press SW1 ring → send all states'],
+  ['CC pulse', 'now', 'Sends a, then b 50 ms later: a short button press for the computer.', 'For software that reacts to a CC as a button and needs it released again. Not for continuous.', 'tap release → CC pulse 40, 127 then 0 for "next scene"'],
   ['Note', 'now', 'Note on: note number, velocity a; note off when it ends.', 'Held: sounds while the switch is down. One-time events: off after b × 10 ms (b = 0: 200 ms). Not for continuous.', 'held → note 36, velocity 100 for a kick in a sampler'],
   ['Program change', 'now', 'Sends a program change: the number (0-127) on the line\'s channel.', 'One-time events. The display shows "PC n". (Bank select and stepping through programs with a generator come later in 0.9.)', 'press → program 5'],
-  ['Layer', 'now', 'Switches to a layer: a fixed one (A-H), next, previous, or back.', 'On held: only while the switch is down (a momentary layer). The letter shows on the main page, with a short message when it changes; pedals send their new lines at once.', 'tap release → next layer, long press → layer A'],
-  ['Generator', '0.9', 'Starts, stops, steps or resets a generator (LFO, random, list, counter).', 'A switch can step it (one step per tap) or start a run that plays once or a number of times.', 'long press → start G4 (fade out)'],
+  ['Internal clock…', 'now', 'Start, stop, start / stop, continue, tap tempo or set tempo (BPM) of the box\'s internal clock.', 'Start / stop go to the clock ports with the clock; when the box follows another clock these lines do nothing. Tap tempo averages the last taps. Set tempo: one tempo on a switch; on a pedal it sweeps between two tempos.', 'SW1 tip tap → clock start / stop; a pedal → set tempo 60 → 180'],
   ['MIDI real-time', 'now', 'Sends MIDI start, stop, continue, or start / stop (each press the other) on its own.', 'Goes where the pedals\' routing goes, whatever the clock setting: for gear or software that listens to start / stop, also while the box follows another clock.', 'SW1 ring press → real-time start / stop'],
+  ['Generator', '0.9', 'Starts, stops, steps or resets a generator (LFO, random, list, counter).', 'A switch can step it (one step per tap) or start a run that plays once or a number of times.', 'long press → start G4 (fade out)'],
   ['Transport', 'later', 'Play, stop, record as MIDI Machine Control or DAW-specific messages.', '', 'press → play / stop'],
   ['Keystroke', 'later', 'The box types a key on the computer (USB keyboard).', 'For page turners and software without MIDI learn.', 'press → arrow right (page turn)'],
-  ['SysEx', 'later', 'Sends your own SysEx message.', 'For gear that only listens to SysEx.', 'press → patch dump request']
+  ['SysEx', 'later', 'Sends your own SysEx message.', 'For gear that only listens to SysEx.', 'press → patch dump request'],
+  ['Layer', 'now', 'Switches to a layer: a fixed one (A-H), next, previous, or back.', 'On held: only while the switch is down (a momentary layer). The letter shows on the main page, with a short message when it changes; pedals send their new lines at once.', 'tap release → next layer, long press → layer A'],
+  ['Send all states', 'now', 'Sends every pedal position and switch state at once (with layers: of the current layer).', 'So the DAW matches the box after loading a project. Also a button on Pedals now and in Menu › MIDI.', 'long press SW1 ring → send all states']
 ];
 const NAV = [['live','Pedals now','now'],['inputs','Inputs & lines','now'],['layers','Layers','now'],['gens','Generators','0.9'],['midi','MIDI, ports & routing','now'],['curves','Curves','0.9'],['settings','Settings','now'],['backup','Profiles & backup','']];
 const TAGC = { 'now': '#15803d', '0.9': '#b45309', 'later': '#6d28d9', '': '#5f5e5a' };
