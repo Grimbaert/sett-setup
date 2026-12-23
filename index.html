@@ -922,7 +922,7 @@ function renderGens() {
   const wave = t === 0, list = t === 2;
   const f1 = [
     stack("Type", sel("Type", GEN_TYPES.map((n, k) => [k, n]), t, v => set(0x0800, v))),
-    stack(list ? "Order" : t === 3 ? "At the end" : "Shape", sel("Shape", GEN_SHAPES[t].map((n, k) => [k, n]), sh, v => set(0x0801, v)), helpLink(t)),
+    stack(list ? "Order" : t === 3 ? "At the end" : "Shape", sel("Shape", GEN_SHAPES[t].map((n, k) => [k, n]), sh, v => set(0x0801, v))),
     ...(wave ? [stack("Start point", sel("Start point", Array.from({ length: 24 }, (_, k) => [k * 15, `${k * 15}°`]), values[0x0802][g], v => set(0x0802, v))),
                 stack("Resolution", sel("Resolution", GEN_STEPS.map(n => [n, n ? `${n} steps` : "smooth"]), GEN_STEPS.includes(values[0x0803][g]) ? values[0x0803][g] : 0, v => set(0x0803, v)))] : []),
     ...(t === 1 && sh === 1 ? [stack("Walk ±", num("Walk step", 0x080D, 1, 64))] : t === 3 ? [stack("Step", num("Counter step", 0x080D, 1, 64))] : [])];
@@ -968,7 +968,6 @@ const GEN_HELP = [
   ["list", "List", "Your own values (up to 32: CC values, program numbers or notes, by what it sends). Next: in order, then from the start. Back: in reverse order. Ping-pong: forwards, then backwards (1 5 8 12 8 5 1 …). Shuffle: every value once per pass, in a new random order each pass. \"Plays\" counts passes through the list."],
   ["counter", "Counter", "Counts from the low to the high value of the range by the step (0, 10, 20 …). Wrap: after the top it starts at the low value again. Bounce: it turns around and counts back down. \"Plays\" counts passes."],
   ["drive", "Driving it", "Time: a line \"start\" (or start / stop, runs while held) lets it run at its speed: free in seconds, or at the clock tempo. Switch: a \"step\" line moves it one step per press (a smooth wave: an eighth of a cycle). Pedal: a \"scrub\" line lets the pedal pick the point (heel = start, toe = end). Hold freezes what it sends while the generator goes on; when hold ends it jumps to where it is now. Pause freezes the generator itself: it continues from the same point. On a \"held: on / off\" line both last only while the switch is down; on other events each one switches them on or off."]];
-function helpLink(t) { return el("a", { href: "#genHelp-" + GEN_HELP[t][0], class: "hint", style: "align-self:center", onclick: e => { e.preventDefault(); const d = $("genHelp"); genHelpOpen = true; d.classList.remove("hidden"); const x = $("genHelp-" + GEN_HELP[t][0]); x.scrollIntoView({ block: "center" }); flash(x); } }, "what is this?"); }
 let genHelpOpen = false;
 function genHelp() {               // 0.9.17: the same style as "When does each event happen?"
   const box = el("div", { class: "helpbox" + (genHelpOpen ? "" : " hidden"), id: "genHelp", role: "dialog", "aria-label": "What generator types mean" },
