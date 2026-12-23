@@ -577,7 +577,7 @@ async function setValue(p, i, v) {
     if (code !== 0 && code !== 3) log(`${p.name} ${p.idx[i] || ""}: ${RESULT[code] || code}`);
     if (code === 3) log(`${p.name} ${p.idx[i] || ""}: adjusted to what the box allows`);
     if (p.type !== T.ACTION) setUnsaved(true);
-    if (code === 3 && p.type === T.LINE) log("that event doesn't fit this input (switch / pedal)");
+    if (code === 3 && p.type === T.LINE) log("the box doesn't take this combination of event, action and values");
     return now;
   } catch (e) { log(e.message); return values[p.id] ? values[p.id][i] : null; }
 }
@@ -738,7 +738,7 @@ const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes
   press: "The moment the switch goes down, every time. Never waits.", release: "The moment the switch comes up, every time, also after a long press.",
   tap: "On release, but only after a short press (shorter than the long-press time). Never after a long press.",
   long: "While the switch is still down, as soon as it has been held for the long-press time.", longrel: "On release after a long press.",
-  cont: "Every change of the pedal: the value goes from a (heel) to b (toe) along the line's curve. b smaller than a reverses it.",
+  cont: "Every change of the pedal. What it can do:\n- CC: the value goes from a (heel) to b (toe) along the line's curve; b smaller than a reverses it\n- Internal clock: set tempo, sweeping between two tempos\n- Generator: scrub, the pedal picks the point (×1-×8 cycles per sweep)",
   toe: "Past 97 % of the travel.", leavetoe: "Back below 90 % after the toe. The gap stops it chattering.",
   heel: "Below 3 % of the travel.", leaveheel: "Back above 10 % after the heel.",
   up: "When the pedal crosses the value in \"At\" going up (2 steps of hysteresis).", down: "When the pedal crosses the value in \"At\" going down.",
@@ -756,6 +756,7 @@ const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggl
   realtime: "Sends MIDI start, stop or continue on its own, where the pedals' routing goes.",
   generator: "Controls generator G1-G4: start, stop, step, reset… On a pedal: scrub (the pedal picks the point)." };
 const CC_ACTIONS = ["cc", "cctoggle", "ccpulse"];
+const AC_CONT = ["cc", "clock", "generator"];   // 0.9.20: what a "continuous" line can do (CC follows the pedal, set tempo, scrub)
 // 0.9.18 help text style: "\n" starts a new paragraph, a line starting with "- " is one entry of a list (one line each)
 function helpText(t) {
   const out = []; let ul = null;
@@ -950,8 +951,9 @@ function renderInputs(force) {
       : [["Following the pedal", evo(["cont"])], ["At the ends", evo(["toe", "leavetoe", "heel", "leaveheel"])], ["At a value", evo(["up", "down", "zonein", "zoneout"])], ["Movement", evo(["moveup", "movedown", "stop", "stopup", "stopdown"])]]));
     evSel.value = v[0];
     const aco = ns => ns.map(n => ac.indexOf(n)).filter(i => i > 0).map(i => [i, AC_LABEL[ac[i]] || ac[i]]);
-    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "note", "pc", "realtime"])], ["Control the box", aco(["clock", "generator", "layer", "sendall"])],
-      ["Other", ac.map((n, i) => i).filter(i => i && !AC_ORDER.includes(ac[i])).map(i => [i, AC_LABEL[ac[i]] || ac[i]])]])); acSel.value = v[1] || 1;
+    const contEv = evName === "cont", contOk = n => !contEv || AC_CONT.includes(n);   // 0.9.20: "continuous" only offers what works on it
+    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "note", "pc", "realtime"].filter(contOk))], ["Control the box", aco(["clock", "generator", "layer", "sendall"].filter(contOk))],
+      ["Other", contEv ? [] : ac.map((n, i) => i).filter(i => i && !AC_ORDER.includes(ac[i])).map(i => [i, AC_LABEL[ac[i]] || ac[i]])]])); acSel.value = v[1] || 1;
     const num = (val, min = 0, max = 127, aria = "") => el("input", { type: "number", min, max, value: val, "aria-label": aria });
     const isLayer = acName === "layer", isClock = acName === "clock", isRt = acName === "realtime", isGen = acName === "generator";
     const isNote = acName === "note", isPc = acName === "pc", isAll = acName === "sendall" || isLayer || isClock || isRt || isGen, isZone = evName === "zonein" || evName === "zoneout";
@@ -977,9 +979,13 @@ function renderInputs(force) {
         nv = [nv[0], 1, (sw ? (lineInput < 12 ? 38 + lineInput : 28 + lineInput) : 21 + lineInput), name === "cont" ? 0 : 127, name === "cont" ? 127 : 0, 0, z ? 40 : 64, 0, 0, 8, z ? 90 : 127, 0, 0];
       }
       if (fresh && nv[0] && v[0] && ["zonein", "zoneout"].includes(ev[nv[0]]) && !["zonein", "zoneout"].includes(evName)) { nv[6] = 40; nv[10] = 90; }
+      if (ev[nv[0]] === "cont" && !AC_CONT.includes(ac[nv[1]])) nv[1] = ac.indexOf("cc");   // 0.9.20: to "continuous": an action that works there
+      const toCont = ev[nv[0]] === "cont", wasCont = evName === "cont";
+      if (toCont !== wasCont && ac[nv[1]] === "generator" && acName === "generator") { nv[3] = toCont ? 9 : 2; nv[4] = toCont ? 1 : 0; }   // scrub <-> start / stop
+      if (toCont && !wasCont && ac[nv[1]] === "clock" && acName === "clock") { nv[2] = 5; nv[3] = 60; nv[6] = 0; nv[4] = 180 & 127; nv[10] = 180 >> 7; }   // set tempo 60 -> 180
       if (ac[nv[1]] === "layer" && acName !== "layer") nv[2] = 8;   // a new "Layer" line: next layer
       if (ac[nv[1]] === "realtime" && acName !== "realtime") nv[2] = 3;   // a new real-time line: start / stop
-      if (ac[nv[1]] === "generator" && (acName !== "generator" || fresh)) { nv[2] = acName === "generator" ? Math.min(nv[2], 3) : 0; nv[3] = ev[nv[0]] === "cont" ? 9 : (ev[nv[0]] === "held" || ev[nv[0]] === "onoff") ? 3 : 2; }   // 0.9.15: G1, start / stop (pedal: scrub)
+      if (ac[nv[1]] === "generator" && (acName !== "generator" || fresh)) { nv[2] = acName === "generator" ? Math.min(nv[2], 3) : 0; nv[3] = ev[nv[0]] === "cont" ? 9 : (ev[nv[0]] === "held" || ev[nv[0]] === "onoff") ? 3 : 2; nv[4] = nv[3] === 9 ? 1 : 0; }   // 0.9.15: G1, start / stop (pedal: scrub)
       if (ac[nv[1]] === "clock" && acName !== "clock") {  // a new "MIDI clock" line: start / stop (continuous: set tempo 60 -> 180)
         if (ev[nv[0]] === "cont") { nv[2] = 5; nv[3] = 60; nv[6] = 0; nv[4] = 180 & 127; nv[10] = 180 >> 7; } else nv[2] = 2;
       }
@@ -1014,7 +1020,7 @@ function renderInputs(force) {
     const gmode = el("select", { class: "ac", "aria-label": "What the generator does" }, ...grouped(evName === "cont" ? [["Pedal", gmo([9])]]
       : heldEv ? [["While held", [[3, GEN_MODE[3]], [10, GEN_MODE[10]], [8, "hold while held"]]], ["When pressed", gmo([...RUN, ...STEP])]]
       : [["Run", gmo(RUN)], ["Step", gmo(STEP)], ["Freeze", gmo([8])], ["", v[3] === 3 || v[3] === 10 ? gmo([v[3]]) : []]])); gmode.value = Math.min(v[3], 12); gmode.disabled = empty;
-    gmode.onchange = () => { a.value = gmode.value; save(false); };
+    gmode.onchange = () => { a.value = gmode.value; if (+gmode.value === 9 && !(+b.value >= 1 && +b.value <= 8)) b.value = 1; save(false); };
     const gmul = el("select", { class: "ac", "aria-label": "Cycles per pedal sweep" }, ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => el("option", { value: n }, "×" + n))); gmul.value = Math.max(1, Math.min(8, v[4] || 1)); gmul.disabled = empty;
     gmul.onchange = () => { b.value = gmul.value; save(false); };   // 0.9.18: scrub x1-x8 (line b)
     if (isGen) vals.replaceChildren(gmode, ...(v[3] === 9 ? [gmul] : []));
