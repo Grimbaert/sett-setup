@@ -454,7 +454,7 @@ function render() {
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
   const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
-    0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814]);   // 0.9.16: generators (own section)
+    0x0108, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814]);   // 0.9.16: generators (own section)
   const LABEL = { 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages (letter + name on a change)", 0x0016: "Clock messages (start, stop, tempo)", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
   for (const p of params) {
@@ -555,7 +555,7 @@ const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes
   press: "The moment the switch goes down, every time. Never waits.", release: "The moment the switch comes up, every time, also after a long press.",
   tap: "On release, but only after a short press (shorter than the long-press time). Never after a long press.",
   long: "While the switch is still down, as soon as it has been held for the long-press time.", longrel: "On release after a long press.",
-  cont: "Every change of the pedal. What it can do:\n- CC: the value goes from a (heel) to b (toe) along the line's curve; b smaller than a reverses it\n- Internal clock: set tempo, sweeping between two tempos\n- Generator: scrub, the pedal picks the point (×1-×8 cycles per sweep)",
+  cont: "Every change of the pedal. What it can do:\n- CC: the value goes from a (heel) to b (toe) along the line's curve; b smaller than a reverses it\n- Internal clock: set tempo, sweeping between two tempos\n- Generator: scrub, the pedal picks the point (×1-×8 cycles per sweep)\nA pedal whose reading wobbles: set Smoothing in the pedal box above (light or strong).",
   toe: "Past 97 % of the travel.", leavetoe: "Back below 90 % after the toe. The gap stops it chattering.",
   heel: "Below 3 % of the travel.", leaveheel: "Back above 10 % after the heel.",
   up: "When the pedal crosses the value in \"At\" going up (2 steps of hysteresis).", down: "When the pedal crosses the value in \"At\" going down.",
@@ -689,6 +689,8 @@ function renderInfo() {
     const rows = [el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now)];
     if (pc) rows.push(el("span", {}, "Calibration"), el("span", { class: "row", style: "gap:10px" }, control(pc, j), pf ? control(pf, j) : ""));
     if (pi) rows.push(el("span", {}, "Pedal reads backwards"), el("span", {}, control(pi, j)));
+    const ps = P(0x0108);                            // 0.9.20: for pedals whose reading wobbles (cheap pots)
+    if (ps) rows.push(el("span", {}, "Smoothing"), el("span", { class: "row", style: "gap:10px" }, control(ps, j), el("span", { class: "hint" }, "off / light / strong: a turn-around needs a bit more travel, so a wobbly pedal doesn't jump back")));
     card.push(el("div", { class: "kv3" }, ...rows));
     card.push(el("div", { class: "note" }, "This only corrects the hardware, for every line: turn it on for a pedal that sends its highest value at the heel. Curve and range are set per line."));
   } else {
