@@ -545,10 +545,12 @@ function renderMidi() {
       if (now === want) { setUnsaved(false); waitForRestart(want ? 4 : 2); }
     };
   }
-  $("midiTop").replaceChildren(...(pc ? [el("label", { class: "row", style: "gap:8px" }, "Global channel", control(pc, 0))] : []),
-    el("span", { class: "hint" }, "Lines on \"global\" use this channel; a line can have its own."),
-    ...(portsSel ? [el("label", { class: "row", style: "gap:8px; margin-left:16px" }, "Ports", portsSel),
-      el("span", { class: "hint" }, "USB ports and network sessions: 2 or 4. Changing it saves and restarts the box.")] : []));
+  $("midiTop").style.display = "block";             // 0.9.21: channel, then ports under it
+  $("midiTop").replaceChildren(
+    el("div", { class: "row", style: "gap:12px" }, ...(pc ? [el("label", { class: "row", style: "gap:8px" }, "Global channel", control(pc, 0))] : []),
+      el("span", { class: "hint" }, "Lines on \"global\" use this channel; a line can have its own.")),
+    ...(portsSel ? [el("div", { class: "row", style: "gap:12px; margin-top:10px" }, el("label", { class: "row", style: "gap:8px" }, "Ports", portsSel),
+      el("span", { class: "hint" }, "USB ports and network sessions: 2 or 4. Changing it saves and restarts the box."))] : []));
   renderClock();
   // port names (0.8.1): one row per port, USB and network side by side (0.9.21: ports 3-4 with 4 ports)
   const pp = P(0x0500);
@@ -729,6 +731,7 @@ function renderPick() {
   }
   $("jackPick").replaceChildren(...groups);
 }
+let smoothHelpOpen = false;   // the "What is smoothing?" box stays open across redraws
 function renderInfo() {
   const i = lineInput, j = i < 4 ? i : i < 12 ? (i - 4) >> 1 : -1;
   const now = j >= 0 ? TYPE_NAME[liveType[j]] : (liveSw1 & 4 ? "switch" : "nothing plugged in");
@@ -741,8 +744,13 @@ function renderInfo() {
     if (pc) rows.push(el("span", {}, "Calibration"), el("span", { class: "row", style: "gap:10px" }, control(pc, j), pf ? control(pf, j) : ""));
     if (pi) rows.push(el("span", {}, "Pedal reads backwards"), el("span", {}, control(pi, j)));
     const ps = P(0x0108);                            // 0.9.20: for pedals whose reading wobbles (cheap pots)
-    if (ps) rows.push(el("span", {}, "Smoothing"), el("span", { class: "row", style: "gap:10px" }, control(ps, j), el("span", { class: "hint" }, "off / light / strong: a turn-around needs a bit more travel, so a wobbly pedal doesn't jump back. Also in Menu › PEDAL on the box.")));
+    if (ps) rows.push(el("span", {}, "Smoothing"), el("span", { class: "row", style: "gap:10px" }, control(ps, j),
+      el("button", { class: "helpbtn", id: "btnSmoothHelp", onclick: () => { smoothHelpOpen = !smoothHelpOpen; $("smoothHelp").classList.toggle("hidden", !smoothHelpOpen); } }, "What is smoothing?")));
     card.push(el("div", { class: "kv3" }, ...rows));
+    if (ps) card.push(el("div", { class: "helpbox" + (smoothHelpOpen ? "" : " hidden"), id: "smoothHelp", role: "dialog", "aria-label": "What smoothing does", style: "margin:8px 0" },
+      el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What smoothing does"),
+        el("button", { onclick: () => { smoothHelpOpen = false; $("smoothHelp").classList.add("hidden"); } }, "Close")),
+      helpText("For a pedal whose reading wobbles (a worn or cheap pot): when the pedal turns around, the value only follows after a bit more travel, so it doesn't jump back and forth.\n- off: every step is sent (best for good pedals)\n- light: a turn-around needs about 1.2 % of the travel\n- strong: a turn-around needs about 2.4 % of the travel\nMoving on in the same direction still sends every step. Works on continuous CC lines and generator scrub.\nAlso in Menu › PEDAL on the box.")));
     card.push(el("div", { class: "note" }, "This only corrects the hardware, for every line: turn it on for a pedal that sends its highest value at the heel. Curve and range are set per line."));
   } else {
     card.push(el("div", { class: "cap" }, "The switch itself · belongs to the jack"));
