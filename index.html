@@ -90,6 +90,7 @@
   dialog h3 { margin:0 0 8px; } dialog ul { margin:6px 0 10px; padding-left:20px; font-size:14px; }
   .helpbtn { border:1px solid var(--acc); color:var(--acc); border-radius:20px; padding:4px 12px; font-size:13px; }
   .helpbox { border:1px solid var(--acc); background:var(--accbg); border-radius:10px; padding:12px 16px; margin-bottom:12px; }
+  .helpbox .hlist { margin:2px 0 4px; padding-left:18px; } .helpbox .hlist li { margin:1px 0; } .helpbox .hpara + .hpara { margin-top:4px; } .helpbox .hex { font-style:italic; margin-top:4px; }
   .helpbox .hrow { display:grid; grid-template-columns: minmax(150px, 220px) 1fr; gap:10px; padding:4px 0; border-top:1px solid color-mix(in srgb, var(--acc) 20%, transparent); font-size:13px; }
   #lines input[type=number] { width:3.4em; padding-left:4px; padding-right:2px; }
   #lines select.ev { width:9.6em; } #lines select.ac { width:7em; } #lines select { padding-left:4px; padding-right:2px; } #lines select.cv { width:6.6em; } #lines select.ch { width:4.8em; }
@@ -550,7 +551,7 @@ const EV_LABEL = { "-": "— (no line)", held: "held: on / off", onoff: "held: o
   longrel: "long-press release", cont: "continuous", toe: "toe down", leavetoe: "leave toe", heel: "heel down", leaveheel: "leave heel",
   up: "passes a value ↑", down: "passes a value ↓", dtap: "double tap", zonein: "enters a zone", zoneout: "leaves a zone",
   moveup: "starts moving ↑", movedown: "starts moving ↓", stop: "stops moving", stopup: "stops moving ↑", stopdown: "stops moving ↓" };
-const EV_WHEN = { held: "Sends a when the switch goes down and b when it comes up: a momentary switch. With CC toggle it flips on the way down.",
+const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes down: sends a\n- it comes up: sends b\nWith CC toggle it flips on the way down.",
   press: "The moment the switch goes down, every time. Never waits.", release: "The moment the switch comes up, every time, also after a long press.",
   tap: "On release, but only after a short press (shorter than the long-press time). Never after a long press.",
   long: "While the switch is still down, as soon as it has been held for the long-press time.", longrel: "On release after a long press.",
@@ -558,13 +559,13 @@ const EV_WHEN = { held: "Sends a when the switch goes down and b when it comes u
   toe: "Past 97 % of the travel.", leavetoe: "Back below 90 % after the toe. The gap stops it chattering.",
   heel: "Below 3 % of the travel.", leaveheel: "Back above 10 % after the heel.",
   up: "When the pedal crosses the value in \"At\" going up (2 steps of hysteresis).", down: "When the pedal crosses the value in \"At\" going down.",
-  dtap: "Two short presses within 350 ms. With a double-tap line on the switch, a single tap release waits those 350 ms to be sure it was only one.",
+  dtap: "Two short presses within 350 ms.\nWith a double-tap line on the switch, a single tap release waits those 350 ms to be sure it was only one.",
   zonein: "When the pedal comes into the zone in \"At\" (from – to), from either side. 2 steps of slack at the edges.",
   zoneout: "When the pedal leaves that zone, at either edge.",
-  moveup: "When the pedal starts moving toe-wards: 3 steps from rest, or 4 steps back after moving heel-wards. Once per movement; small jitter is ignored.",
+  moveup: "When the pedal starts moving toe-wards:\n- 3 steps from rest, or\n- 4 steps back after moving heel-wards\nOnce per movement; small jitter is ignored.",
   movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
   stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
-  stopup: "When a toe-wards movement ends: the pedal rests, or turns back heel-wards (4 steps).", stopdown: "When a heel-wards movement ends: the pedal rests, or turns back toe-wards (4 steps)." };
+  stopup: "When a toe-wards movement ends:\n- the pedal rests, or\n- it turns back heel-wards (4 steps)", stopdown: "When a heel-wards movement ends:\n- the pedal rests, or\n- it turns back toe-wards (4 steps)" };
 const AC_ORDER = ["cc", "cctoggle", "ccpulse", "note", "pc", "clock", "realtime", "generator", "layer", "sendall"];   // 0.9.13: the order in the action list
 const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator" };
 const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
@@ -572,39 +573,49 @@ const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggl
   realtime: "Sends MIDI start, stop or continue on its own, where the pedals' routing goes.",
   generator: "Controls generator G1-G4: start, stop, step, reset… On a pedal: scrub (the pedal picks the point)." };
 const CC_ACTIONS = ["cc", "cctoggle", "ccpulse"];
+// 0.9.18 help text style: "\n" starts a new paragraph, a line starting with "- " is one entry of a list (one line each)
+function helpText(t) {
+  const out = []; let ul = null;
+  for (const ln of String(t).split("\n")) {
+    if (ln.startsWith("- ")) { if (!ul) { ul = el("ul", { class: "hlist" }); out.push(ul); } ul.append(el("li", {}, ln.slice(2))); }
+    else { ul = null; if (ln.trim()) out.push(el("div", { class: "hpara" }, ln)); }
+  }
+  return el("span", {}, ...out);
+}
 // "What does each action do?" panel: [action, what it does, per kind of event, example]
 const AC_DOC = {
-  cc: ["Sends a Control Change: CC number, value, on the line's channel.",
-       "On a one-time event (press, tap release, toe down…) it sends a. On \"held: on / off\" it sends a when the switch goes down and b when it comes up. On \"continuous\" it follows the pedal from a (heel) to b (toe) through the line's curve; b smaller than a reverses it.",
-       "Expression to a filter: continuous → CC 74, 0 → 127. A momentary effect: held → CC 80, 127 / 0."],
-  cctoggle: ["Remembers on / off: each time the event happens it sends the other value, a first (a, b, a, b…).",
-       "Use it on \"press\" for a switch that latches. The box's LED and display show the toggle state. On \"held\" it flips when the switch goes down. When the switch is unplugged while on, b is sent. Not for \"continuous\".",
-       "A looper or a bypass on one switch: press → CC toggle 85, 127 / 0."],
+  cc: ["Sends a Control Change: CC number and value, on the line's channel.",
+       "What it sends per event:\n- one-time event (press, tap release, toe down …): a\n- held: on / off: a when the switch goes down, b when it comes up\n- continuous: follows the pedal from a (heel) to b (toe) through the line's curve; b smaller than a reverses it",
+       "Examples:\n- expression to a filter: continuous → CC 74, 0 → 127\n- a momentary effect: held → CC 80, 127 / 0"],
+  cctoggle: ["Remembers on / off: each time the event happens it sends the other value (a, b, a, b …).",
+       "Good to know:\n- use it on \"press\" for a switch that latches\n- the box's LED and display show the toggle state\n- on \"held\" it flips when the switch goes down\n- unplugging the switch while on sends b\n- not for \"continuous\"",
+       "Example:\n- a looper or a bypass on one switch: press → CC toggle 85, 127 / 0"],
   ccpulse: ["Sends a, then b 50 ms later: a short button press for the computer.",
        "For software that reacts to a CC as a button and needs it released again: one event gives a complete press and release. Not for \"continuous\".",
-       "Next marker / next scene on a tap: tap release → CC pulse 40, 127 then 0."],
+       "Example:\n- next marker or next scene: tap release → CC pulse 40, 127 then 0"],
   note: ["Plays a note: note number, velocity a.",
-       "On \"held: on / off\" the note sounds while the switch is down. On a one-time event the note stops after b × 10 ms (b = 0: 200 ms). Not for \"continuous\".",
-       "A kick drum on a switch: held → Note 36, velocity 100. A one-shot on the toe: toe down → Note 60, 110, length 30 (300 ms)."],
+       "How long it sounds:\n- held: on / off: while the switch is down\n- one-time event: b × 10 ms (b = 0: 200 ms)\n- not for \"continuous\"",
+       "Examples:\n- a kick drum: held → Note 36, velocity 100\n- a one-shot on the toe: toe down → Note 60, 110, length 30 (300 ms)"],
   pc: ["Sends a Program change with the number (0-127) on the line's channel.",
-       "For presets and scenes. On a one-time event only. The display shows \"PC n\".",
-       "Two switches for presets: press → PC 1 on one, press → PC 2 on the other. Or double tap → PC 0 to go back."],
-  sendall: ["Sends the state of every pedal and switch again: every continuous value, every toggle and every held switch.",
-       "For when the computer (or a plug-in) has just been opened and doesn't know where the pedals are. Also in Menu › MIDI on the box, and as a button on \"Pedals now\".",
-       "A long press on SW1 ring → Send all states."],
-  layer: ["Switches to another layer: a fixed one (A-H), the next or previous one of the layers in use, or back to the one before.",
-       "On \"held: on / off\" the layer holds only while the switch is down, then it goes back (a momentary layer). The box shows the letter on the main page and a short message when it changes. Pedals send their new lines at once.",
-       "SW1 tip: tap release → Layer next, long press → Layer A. Or one switch per layer."],
-  clock: ["Controls the box's internal clock (MIDI › Clock set to internal): start, stop, start / stop, continue, tap tempo, or set tempo.",
-       "Start / stop / continue go to the clock ports with the clock. When the box follows another clock (or the clock is off) these lines do nothing: the other clock decides. Tap tempo averages the last taps (a pause of 2 s starts again). Set tempo on a switch jumps to one tempo; on a pedal (continuous) it sweeps from the first to the second tempo.",
-       "SW1 tip: tap release → internal clock start / stop; long press → tap tempo. A pedal: continuous → set tempo 60 → 180."],
-  realtime: ["Sends a MIDI real-time message on its own: start, stop, continue, or start / stop (each press the other one).",
-       "It goes where the pedals' routing sends pedal messages, whatever the clock setting. For gear or software that listens to start / stop, for example while the box follows another clock.",
-       "SW1 ring: press → MIDI real-time start / stop."],
-  generator: ["Controls one of the four generators (section Generators): start, stop, start / stop, runs while held, step, step back, reset to the start point, reverse, hold (sample & hold), pause, or scrub.",
-       "Switch events start, stop and step a generator. \"Runs while held\" and \"hold\" on the event \"held: on / off\": only while the switch is down (\"runs while held\" is only offered there). Hold freezes what it sends while the generator goes on (on release it jumps to where it is now); pause freezes the generator itself (it continues from the same point). On a pedal (\"continuous\") the only choice is scrub: the pedal picks the point on the wave, in the list or in the range. The generator itself decides what it sends.",
-       "SW1 tip: tap release → G1 start / stop; long press → G1 reset. P1: continuous → G2 scrub."] };
-const GEN_MODE = ["start", "stop", "start / stop", "runs while held", "step", "step back", "reset to start", "reverse", "hold (sample & hold)", "scrub", "pause"];
+       "For presets and scenes, on a one-time event only. The display shows \"PC n\".",
+       "Examples:\n- two switches for presets: press → PC 1 on one, press → PC 2 on the other\n- back to the first: double tap → PC 0"],
+  sendall: ["Sends the state of every pedal and switch again.",
+       "What it sends:\n- every continuous value\n- every toggle state\n- every switch that is held down\nFor when the computer or a plug-in has just been opened and doesn't know where the pedals are. Also in Menu › MIDI on the box, and as a button on \"Pedals now\".",
+       "Example:\n- long press on SW1 ring → Send all states"],
+  layer: ["Switches to another layer.",
+       "Where to:\n- A-H: that layer\n- next / previous: the next or previous layer in use\n- back: the layer before\nOn \"held: on / off\" the layer lasts only while the switch is down (a momentary layer). The box shows the letter on the main page and a short message when it changes. Pedals send their new lines at once.",
+       "Examples:\n- SW1 tip: tap release → Layer next; long press → Layer A\n- one switch per layer"],
+  clock: ["Controls the box's internal clock (MIDI › Clock set to internal).",
+       "Choices:\n- start, stop, start / stop, continue: go to the clock ports with the clock\n- tap tempo: the average of the last taps (a pause of 2 s starts again)\n- set tempo: on a switch it jumps to one tempo; on a pedal (continuous) it sweeps from the first to the second tempo\nWhen the box follows another clock, or the clock is off, these lines do nothing: the other clock decides.",
+       "Examples:\n- SW1 tip: tap release → start / stop; long press → tap tempo\n- a pedal: continuous → set tempo 60 → 180"],
+  realtime: ["Sends a MIDI real-time message on its own.",
+       "Choices:\n- start\n- stop\n- continue\n- start / stop: each press the other one\nIt goes where the pedals' routing sends pedal messages, whatever the clock setting: for gear or software that listens to start / stop, also while the box follows another clock.",
+       "Example:\n- SW1 ring: press → MIDI real-time start / stop"],
+  generator: ["Controls one of the four generators (section Generators). The generator itself decides what it sends.",
+       "On a switch (one-time events):\n- start / stop / start / stop\n- restart / stop: stopped → from the start point and run; running → stop\n- step / step back: one step\n- reset to start: back to the start point\n- reverse: runs or steps the other way\n- hold (sample & hold): each time on / off; what it sends freezes, the generator goes on and jumps on when hold ends\nOn \"held: on / off\":\n- runs while held\n- pause while held: the generator stands still, then continues from the same point\n- hold while held\nOn a pedal (continuous):\n- scrub: the pedal picks the point on the wave, in the list or in the range; ×1-×8: how many cycles one heel-to-toe sweep runs through",
+       "Examples:\n- SW1 tip: tap release → G1 start / stop; long press → G1 reset\n- P1: continuous → G2 scrub ×2"] };
+const GEN_MODE = ["start", "stop", "start / stop", "runs while held", "step", "step back", "reset to start", "reverse", "hold (sample & hold)", "scrub", "pause while held", "restart / stop"];
+const GEN_HELD_ONLY = [3, 10];   // offered on "held: on / off" only (hold shows as "hold while held" there)
 const CLOCK_MODE = ["start", "stop", "start / stop", "continue", "tap tempo", "set tempo"];
 const RT_MODE = ["start", "stop", "continue", "start / stop"];
 const LAYER_TARGET = ["A", "B", "C", "D", "E", "F", "G", "H", "next", "previous", "back"];
@@ -792,9 +803,11 @@ function renderInputs() {
     rmode.onchange = () => { cc.value = rmode.value; save(false); };
     const gsel = el("select", { class: "ac", "aria-label": "Generator" }, ...["G1", "G2", "G3", "G4"].map((t, q) => el("option", { value: q }, t))); gsel.value = Math.min(v[2], 3); gsel.disabled = empty;
     gsel.onchange = () => { cc.value = gsel.value; save(false); };
-    const gmode = el("select", { class: "ac", "aria-label": "What the generator does" }, ...GEN_MODE.map((t, q) => (evName === "cont") !== (q === 9) || (q === 3 && !heldEv && v[3] !== 3) ? null : el("option", { value: q }, t)).filter(Boolean)); gmode.value = Math.min(v[3], 10); gmode.disabled = empty;
+    const gmode = el("select", { class: "ac", "aria-label": "What the generator does" }, ...GEN_MODE.map((t, q) => (evName === "cont") !== (q === 9) || (GEN_HELD_ONLY.includes(q) && !heldEv && v[3] !== q) ? null : el("option", { value: q }, q === 8 && heldEv ? "hold while held" : t)).filter(Boolean)); gmode.value = Math.min(v[3], 11); gmode.disabled = empty;
     gmode.onchange = () => { a.value = gmode.value; save(false); };
-    if (isGen) vals.replaceChildren(gmode);
+    const gmul = el("select", { class: "ac", "aria-label": "Cycles per pedal sweep" }, ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => el("option", { value: n }, "×" + n))); gmul.value = Math.max(1, Math.min(8, v[4] || 1)); gmul.disabled = empty;
+    gmul.onchange = () => { b.value = gmul.value; save(false); };   // 0.9.18: scrub x1-x8 (line b)
+    if (isGen) vals.replaceChildren(gmode, ...(v[3] === 9 ? [gmul] : []));
     const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isRt ? [rmode] : isGen ? [gsel] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
     const tds = [el("td", { class: "hint" }, String(pos + 1)), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), ccTd, vals];
     if (cv.length && !sw) tds.push(el("td", { style: "white-space:nowrap" }, ...(evName === "cont" ? [cvSel, ...(cv[v[8]] === "steps" ? [" ", steps] : [])] : [])));
@@ -813,15 +826,15 @@ function renderInputs() {
   const mode = sw && first && used[0] === 0 ? (ac[first[1]] === "cctoggle" && ev[first[0]] === "press" ? "toggle" : (ev[first[0]] === "held" || ev[first[0]] === "onoff") && ac[first[1]] === "cc" ? "momentary" : "custom") : sw ? "custom" : "";
   $("lineHint").textContent = !used.length ? "" : sw ? `Line 1 is what the box menu shows as momentary / toggle (now: ${mode}).` : "Line 1 is what the box menu shows as Curve.";
   $("evHelpTitle").textContent = `When each event happens (${sw ? "switch" : "pedal"})`;
-  $("evHelpList").replaceChildren(...allowed.filter(n => n !== "onoff").map(n => el("div", { class: "hrow" }, el("b", {}, EV_LABEL[n]), el("span", {}, EV_WHEN[n] || ""))),
+  $("evHelpList").replaceChildren(...allowed.filter(n => n !== "onoff").map(n => el("div", { class: "hrow" }, el("b", {}, EV_LABEL[n]), helpText(EV_WHEN[n] || ""))),
     el("div", { class: "hrow" }, el("b", {}, "What the line then does"), el("span", {}, "See \"What does each action do?\".")));
   $("acHelpList").replaceChildren(...AC_ORDER.filter(n => AC_DOC[n] && ac.includes(n)).map(n => el("div", { class: "hrow" }, el("b", {}, AC_LABEL[n]),
-      el("span", {}, AC_DOC[n][0], el("br"), el("span", { class: "hint" }, AC_DOC[n][1]), el("br"), el("i", {}, "Example: " + AC_DOC[n][2])))),
-    el("div", { class: "hrow" }, el("b", {}, "Value(s)"), el("span", {}, "a and b are what the action sends: one value (a), on / off (a / b), a range (a → b), a then b (CC pulse), or velocity and length (Note). 0-127.")),
-    el("div", { class: "hrow" }, el("b", {}, "Number"), el("span", {}, "The CC number, note number or program, 0-127. Each input starts with its own CC (PEDAL 1-4: 21-24, switches 40-49); templates use 102-119 for their extra lines.")),
+      el("span", {}, helpText(AC_DOC[n][0]), helpText(AC_DOC[n][1]), el("div", { class: "hex" }, helpText(AC_DOC[n][2]))))),
+    el("div", { class: "hrow" }, el("b", {}, "Value(s)"), helpText("a and b are what the action sends (0-127):\n- one value: a\n- on / off: a / b\n- a range: a → b\n- a, then b: CC pulse\n- velocity and length: Note")),
+    el("div", { class: "hrow" }, el("b", {}, "Number"), helpText("The CC number, note number or program, 0-127. Each input starts with its own CC:\n- PEDAL 1-4: 21-24\n- switches: 40-49\n- templates' extra lines: 102-119")),
     el("div", { class: "hrow" }, el("b", {}, "Delay"), el("span", {}, "Waits this long before the line sends (0-5000 ms, steps of 10). For a held line both the on and the off wait. Lines on the same event can be spread out in time this way.")),
-    el("div", { class: "hrow" }, el("b", {}, "Channel"), el("span", {}, "\"global\" = the channel set in MIDI (and Menu › MIDI on the box); or 1-16 for this line only.")),
-    el("div", { class: "hrow" }, el("b", {}, "More actions"), el("span", {}, "Keystrokes, SysEx and transport (MMC) come later.")));
+    el("div", { class: "hrow" }, el("b", {}, "Channel"), helpText("- global: the channel set in MIDI (and Menu › MIDI on the box)\n- 1-16: for this line only")),
+    el("div", { class: "hrow" }, el("b", {}, "More actions"), helpText("Coming later:\n- keystrokes\n- SysEx\n- transport (MMC)")));
 }
 $("btnHelp").onclick = () => { $("evHelp").classList.toggle("hidden"); $("acHelp").classList.add("hidden"); };
 $("btnAcHelp").onclick = () => { $("acHelp").classList.toggle("hidden"); $("evHelp").classList.add("hidden"); };
@@ -963,17 +976,17 @@ function renderGens() {
 }
 // 0.9.16: what the types, shapes and orders mean (linked from the Shape / Order field)
 const GEN_HELP = [
-  ["wave", "Wave", "A shape that repeats: sine, triangle, saw up (rises, then jumps down), saw down, square (half high, half low), pulse 25 % (high a quarter of the time) or 75 %. Start point: where in the shape it begins (0° = the start as drawn; 180° = half way). Resolution: smooth, or the cycle cut into even steps (64 … 2): a stepped wave. \"Plays\" counts cycles."],
-  ["random", "Random", "Each step picks a new value in the range; nothing is stored, so it never plays the same sequence again. Random: any value. Random walk ± n: at most n away from the last value, so it wanders slowly. Random, no repeat: any value, but never the same one twice in a row (with a small range, every step is a change you hear). \"Every step\" is how often a new value comes; \"Plays\" is how many values before it stops (endless = until stopped)."],
-  ["list", "List", "Your own values (up to 32: CC values, program numbers or notes, by what it sends). Next: in order, then from the start. Back: in reverse order. Ping-pong: forwards, then backwards (1 5 8 12 8 5 1 …). Shuffle: every value once per pass, in a new random order each pass. \"Plays\" counts passes through the list."],
-  ["counter", "Counter", "Counts from the low to the high value of the range by the step (0, 10, 20 …). Wrap: after the top it starts at the low value again. Bounce: it turns around and counts back down. \"Plays\" counts passes."],
-  ["drive", "Driving it", "Time: a line \"start\" (or start / stop, runs while held) lets it run at its speed: free in seconds, or at the clock tempo. Switch: a \"step\" line moves it one step per press (a smooth wave: an eighth of a cycle). Pedal: a \"scrub\" line lets the pedal pick the point (heel = start, toe = end). Hold freezes what it sends while the generator goes on; when hold ends it jumps to where it is now. Pause freezes the generator itself: it continues from the same point. On a \"held: on / off\" line both last only while the switch is down; on other events each one switches them on or off."]];
+  ["wave", "Wave", "A shape that repeats. Shapes:\n- sine\n- triangle\n- saw up: rises, then jumps down\n- saw down\n- square: half high, half low\n- pulse 25 %: high a quarter of the time\n- pulse 75 %: high three quarters of the time\nSettings:\n- start point: where in the shape it begins (0° = the start as drawn, 180° = half way)\n- resolution: smooth, or the cycle cut into even steps (64 … 2)\n- plays: counts cycles"],
+  ["random", "Random", "Each step picks a new value in the range. Nothing is stored, so it never plays the same sequence again. Kinds:\n- random: any value\n- random walk ± n: at most n away from the last value, so it wanders slowly\n- random, no repeat: any value, but never the same one twice in a row (with a small range every step is a change you hear)\nSettings:\n- every step: how often a new value comes\n- plays: how many values before it stops (endless = until stopped)"],
+  ["list", "List", "Your own values: up to 32 CC values, program numbers or notes (by what it sends). Orders:\n- next: in order, then from the start\n- back: in reverse order\n- ping-pong: forwards, then backwards (1 5 8 12 8 5 1 …)\n- shuffle: every value once per pass, in a new random order each pass\nPlays counts passes through the list."],
+  ["counter", "Counter", "Counts from the low to the high value of the range by the step (0, 10, 20 …). At the end:\n- wrap: starts at the low value again\n- bounce: turns around and counts back down\nPlays counts passes."],
+  ["drive", "Driving it", "Lines with the action \"Generator\" drive it:\n- time: start, start / stop, restart / stop or runs while held lets it run at its speed (free in seconds, or at the clock tempo)\n- switch: a \"step\" line moves it one step per press (a smooth wave: an eighth of a cycle)\n- pedal: a \"scrub\" line lets the pedal pick the point (heel = start, toe = end of ×1-×8 cycles)\nFreezing it:\n- hold: what it sends freezes, the generator goes on; when hold ends it jumps to where it is now\n- pause while held: the generator stands still while the switch is down, then continues from the same point"]];
 let genHelpOpen = false;
 function genHelp() {               // 0.9.17: the same style as "When does each event happen?"
   const box = el("div", { class: "helpbox" + (genHelpOpen ? "" : " hidden"), id: "genHelp", role: "dialog", "aria-label": "What generator types mean" },
     el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What the types, shapes and orders mean"),
       el("button", { onclick: () => { genHelpOpen = false; box.classList.add("hidden"); } }, "Close")),
-    ...GEN_HELP.map(([id, h, txt]) => el("div", { id: "genHelp-" + id, class: "hrow" }, el("b", {}, h), el("span", {}, txt))));
+    ...GEN_HELP.map(([id, h, txt]) => el("div", { id: "genHelp-" + id, class: "hrow" }, el("b", {}, h), helpText(txt))));
   return box;
 }
 function renderLayers() {
