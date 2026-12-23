@@ -98,6 +98,8 @@
   .linesWrap { overflow-x:auto; }
   .soonbox { color:var(--mute); }
   .soonbox .card { opacity:.75; }
+  table.routes { margin-bottom: 14px; width: 100%; table-layout: fixed; }   /* 0.9.21: a grid per group of sources, columns lined up */
+  table.routes tr > :first-child { width: 30%; }
 </style>
 </head>
 <body>
@@ -196,8 +198,8 @@
       <p class="hint" style="margin:0 0 8px">How the ports show up on the computer. "#" = the box ID. USB names change when the box connects again (unplug it, or change USB power); network names at the next power-up. Routing decides what each port carries.</p>
       <div style="overflow-x:auto; margin-bottom:16px"><table id="portNames"></table></div>
       <h3>Routing</h3>
-      <p class="hint" style="margin:0 0 8px">Rows: where MIDI comes from. Columns: where it goes. A port never sends back to itself. TRS IN → TRS OUT is MIDI thru (a synth that echoes its input makes a loop). The same grid is in Menu › MIDI › Routing.</p>
-      <div style="overflow-x:auto"><table id="routes"></table></div>
+      <p class="hint" style="margin:0 0 8px">Rows: where MIDI comes from. Columns: where it goes. A port never sends back to itself. TRS IN → TRS OUT is MIDI thru (a synth that echoes its input makes a loop). Ports 1-2 are also in Menu › MIDI › Routing on the box; ports 3-4 only here.</p>
+      <div style="overflow-x:auto" id="routes"></div>
       <div class="row" style="margin-top:8px"><button id="btnRouteStd">Standard routes</button></div>
     </section>
 
@@ -443,10 +445,15 @@ function renderNav() {
     el("div", { class: "legend" }, el("div", { style: "font-weight:600; color:var(--ink); margin-bottom:4px" }, "Greyed"),
       el("div", {}, "Shown so you can see where it's going; they come with "), el("span", { class: "tag t-09" }, "0.9"), " or ", el("span", { class: "tag t-later" }, "later"), "."));
 }
+const PORT_DEF = ["Sett 1", "Sett 2", "Sett #", "Sett # 2", "Sett 3", "Sett 4", "Sett # 3", "Sett # 4"];   // portname order: u1 u2 n1 n2 u3 u4 n3 n4
 function portLabel(k) {     // port name in use: the setting, or the default, with '#' = the box ID
   const v = values[0x0500] && values[0x0500][k];
-  return (v || (P(0x0500) ? ["Sett 1", "Sett 2", "Sett #", "Sett # 2"][k] : ["Sett", "Sett MIDI", "Sett #", "Sett # MIDI"][k])).replace(/#/g, boxTail || "#");
+  return (v || (P(0x0500) ? PORT_DEF[k] : ["Sett", "Sett MIDI", "Sett #", "Sett # MIDI"][k])).replace(/#/g, boxTail || "#");
 }
+function nPorts() { return values[0x0501] && values[0x0501][0] === 1 ? 4 : 2; }   // 0.9.21
+// destination / source present with the ports the box runs with (u3 u4 n3 n4 only with 4 ports)
+const PORT34 = new Set(["u3", "u4", "n3", "n4", "usb3", "usb4", "net3", "net4"]);
+const portShown = name => nPorts() === 4 || !PORT34.has(name);
 function render() {
   renderNav();
   renderLayerPick(); renderLayers(); renderGens();
@@ -454,7 +461,7 @@ function render() {
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
   const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
-    0x0108, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814]);   // 0.9.16: generators (own section)
+    0x0108, 0x0501, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814]);   // 0.9.16: generators (own section)
   const LABEL = { 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages (letter + name on a change)", 0x0016: "Clock messages (start, stop, tempo)", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
   for (const p of params) {
@@ -479,7 +486,7 @@ function render() {
 }
 // ---------- MIDI clock (firmware 0.9.5) ----------
 let clockLive = { run: 0, bpm10: 0 };
-const CLOCK_DST = { u1: "USB 1", u2: "USB 2", n1: "Net 1", n2: "Net 2", tr: "TRS OUT" };
+const CLOCK_DST = { u1: "USB 1", u2: "USB 2", n1: "Net 1", n2: "Net 2", tr: "TRS OUT", u3: "USB 3", u4: "USB 4", n3: "Net 3", n4: "Net 4" };
 function clockStatusText() {
   const src = values[0x0700] ? values[0x0700][0] : 0;
   if (!src) return "The clock is off: start / stop and tempo lines do nothing.";
@@ -492,7 +499,7 @@ function renderClock() {
   const src = values[0x0700][0], pt = P(0x0701), po = P(0x0702);
   const srcSel = control(ps, 0, () => renderClock()); srcSel.setAttribute("aria-label", "Clock source"); srcSel.id = "selClock";
   const bpm = control(pt, 0); bpm.id = "inBpm"; bpm.setAttribute("aria-label", "Tempo in BPM"); bpm.style.width = "5em"; bpm.disabled = src >= 2;
-  const outs = po.labels.map((l, d) => { const cb = el("input", { type: "checkbox", "aria-label": `Clock to ${CLOCK_DST[l] || l}` }); cb.checked = (values[0x0702][0] >> d) & 1;
+  const outs = ["u1", "u2", "u3", "u4", "n1", "n2", "n3", "n4", "tr"].map(l => [l, po.labels.indexOf(l)]).filter(([l, d]) => d >= 0 && portShown(l)).map(([l, d]) => { const cb = el("input", { type: "checkbox", "aria-label": `Clock to ${CLOCK_DST[l] || l}` }); cb.checked = (values[0x0702][0] >> d) & 1;
     cb.onchange = async () => { const v = cb.checked ? values[0x0702][0] | (1 << d) : values[0x0702][0] & ~(1 << d); cb.checked = (await setValue(po, 0, v) >> d) & 1; };
     return el("label", { style: "display:flex; gap:4px; align-items:center" }, cb, CLOCK_DST[l] || l); });
   const run = el("button", { id: "btnClockRun", onclick: async () => { const now = await setValue(P(0x0703), 0, clockLive.run ? 0 : 1); clockLive.run = now; renderClock(); } }, clockLive.run ? "Stop" : "Start");
@@ -510,38 +517,82 @@ function renderClock() {
       "Lines with the action \"Internal clock\" start, stop, tap the tempo or set it (internal clock only); on a pedal, \"set tempo\" sweeps between two tempos. ",
       "\"MIDI real-time\" lines send start / stop / continue on their own, whatever the clock. Also in Menu › MIDI › Clock."));
 }
+let restartWait = null;   // 0.9.21: the box restarts after a change of ports: connect again when it's back
+function waitForRestart(n) {
+  status(`the box saves and restarts with ${n} ports…`); log(`ports: ${n} — the box saves and restarts; the page connects again`);
+  const t0 = Date.now(); clearInterval(renewTimer); clearInterval(restartWait);
+  restartWait = setInterval(async () => {
+    if (Date.now() - t0 < 2500 || restartWait === "busy") return;
+    if (Date.now() - t0 > 30000) { clearInterval(restartWait); restartWait = null; lost(); return; }
+    const pick = list => list.find(p => p.state !== "disconnected" && /^sett( 1)?$/i.test(p.name.trim())) || null;
+    const fi = pick([...midi.inputs.values()]), fo = pick([...midi.outputs.values()]);
+    if (!fi || !fo) return;
+    const id = restartWait; restartWait = "busy";
+    try { await useP(fi, fo); } catch (e) {}
+    if (outPort && params.length) { clearInterval(id); restartWait = null; } else restartWait = id;
+  }, 700);
+}
 function renderMidi() {
-  const pc = P(0x0001);
+  const pc = P(0x0001), pn = P(0x0501);
+  let portsSel = null;
+  if (pn) {
+    portsSel = el("select", { id: "selPorts", "aria-label": "Ports" }, el("option", { value: 0 }, "2"), el("option", { value: 1 }, "4"));
+    portsSel.value = values[0x0501][0];
+    portsSel.onchange = async () => {
+      const want = +portsSel.value;
+      if (!confirm(`The box saves all settings and restarts with ${want ? 4 : 2} USB ports and ${want ? 4 : 2} network sessions. Go on?`)) { portsSel.value = values[0x0501][0]; return; }
+      const now = await setValue(pn, 0, want); portsSel.value = now;
+      if (now === want) { setUnsaved(false); waitForRestart(want ? 4 : 2); }
+    };
+  }
   $("midiTop").replaceChildren(...(pc ? [el("label", { class: "row", style: "gap:8px" }, "Global channel", control(pc, 0))] : []),
-    el("span", { class: "hint" }, "Lines on \"global\" use this channel; a line can have its own."));
+    el("span", { class: "hint" }, "Lines on \"global\" use this channel; a line can have its own."),
+    ...(portsSel ? [el("label", { class: "row", style: "gap:8px; margin-left:16px" }, "Ports", portsSel),
+      el("span", { class: "hint" }, "USB ports and network sessions: 2 or 4. Changing it saves and restarts the box.")] : []));
   renderClock();
-  // port names (0.8.1): one row per port, USB and network side by side
+  // port names (0.8.1): one row per port, USB and network side by side (0.9.21: ports 3-4 with 4 ports)
   const pp = P(0x0500);
   if (pp) {
-    const used = ["setup page, pedals", "TRS MIDI in / out"];
+    const used = ["setup page, pedals", "TRS MIDI in / out", "USB 3 ⇄ network 3", "USB 4 ⇄ network 4"];
+    const rows = pp.count >= 8 && nPorts() === 4 ? [0, 1, 2, 3] : [0, 1];
     $("portNames").replaceChildren(el("tr", {}, ...["Port", "USB name", "Network session name", "Used for (standard routes)"].map(h => el("th", {}, h))),
-      ...[0, 1].map(k => {
-        const u = control(pp, k, () => renderMidi()), n = control(pp, 2 + k, () => renderMidi());
-        u.placeholder = ["Sett 1", "Sett 2"][k]; n.placeholder = ["Sett #", "Sett # 2"][k]; u.style.width = "12em"; n.style.width = "14em";
+      ...rows.map(k => {
+        const ui = k < 2 ? k : k + 2, ni = k < 2 ? k + 2 : k + 4;   // portname index: u1 u2 n1 n2 u3 u4 n3 n4
+        const u = control(pp, ui, () => renderMidi()), n = control(pp, ni, () => renderMidi());
+        u.placeholder = PORT_DEF[ui]; n.placeholder = PORT_DEF[ni]; u.style.width = "12em"; n.style.width = "14em";
         return el("tr", {}, el("td", {}, String(k + 1)), el("td", {}, u), el("td", {}, n), el("td", { class: "hint" }, used[k]));
       }));
   } else $("portNames").replaceChildren(el("tr", {}, el("td", { class: "hint" }, "Fixed names in this firmware: Sett, Sett MIDI (USB and network).")));
-  // routing
+  // routing: one grid per group of sources (0.9.21: pedals + TRS IN, USB, network), the same columns in each
   const pr = P(0x1000);
   if (pr) {
-    const SRC = { pedal: "Pedals / switches", usb1: `USB 1 · ${portLabel(0)}`, usb2: `USB 2 · ${portLabel(1)}`, net1: `Network 1 · ${portLabel(2)}`, net2: `Network 2 · ${portLabel(3)}`, trs: "TRS IN" };
-    const DST = { u1: "USB 1", u2: "USB 2", n1: "Net 1", n2: "Net 2", tr: "TRS OUT" };
-    const self = { usb1: 0, usb2: 1, net1: 2, net2: 3 };
-    const rr = [el("tr", {}, el("th", {}, "From \\ To"), ...pr.labels.map(l => el("th", { class: "c" }, DST[l] || l)))];
-    pr.idx.forEach((src, i) => {
-      rr.push(el("tr", {}, el("td", {}, SRC[src] || src), ...pr.labels.map((l, d) => {
-        if (self[src] === d) return el("td", { class: "c hint" }, "/");
-        const cb = el("input", { type: "checkbox", "aria-label": `${SRC[src] || src} to ${DST[l] || l}` }); cb.checked = (values[0x1000][i] >> d) & 1;
-        cb.onchange = async () => { const v = cb.checked ? values[0x1000][i] | (1 << d) : values[0x1000][i] & ~(1 << d); cb.checked = (await setValue(pr, i, v) >> d) & 1; };
-        return el("td", { class: "c" }, cb);
-      })));
-    });
-    $("routes").replaceChildren(...rr);
+    const nameOf = { usb1: 0, usb2: 1, net1: 2, net2: 3, usb3: 4, usb4: 5, net3: 6, net4: 7 };
+    const SRC = { pedal: "Pedals / switches", trs: "TRS IN" };
+    for (const [k, i] of Object.entries(nameOf)) SRC[k] = `${k.startsWith("usb") ? "USB" : "Network"} ${k.slice(-1)} · ${portLabel(i)}`;
+    const DST = { u1: "USB 1", u2: "USB 2", n1: "Net 1", n2: "Net 2", tr: "TRS OUT", u3: "USB 3", u4: "USB 4", n3: "Net 3", n4: "Net 4" };
+    const self = { usb1: "u1", usb2: "u2", net1: "n1", net2: "n2", usb3: "u3", usb4: "u4", net3: "n3", net4: "n4" };
+    const order = ["u1", "u2", "u3", "u4", "n1", "n2", "n3", "n4", "tr"].filter(l => pr.labels.includes(l) && portShown(l));
+    const cols = order.map(l => [l, pr.labels.indexOf(l)]);
+    const groups = [["From the pedals and TRS IN", ["pedal", "trs"]], ["From USB", ["usb1", "usb2", "usb3", "usb4"]], ["From the network", ["net1", "net2", "net3", "net4"]]];
+    const tables = groups.map(([title, srcs]) => {
+      const rows = srcs.filter(src => pr.idx.includes(src) && portShown(src));
+      if (!rows.length) return null;
+      const t = el("table", { class: "routes" });
+      const nU = cols.filter(([l]) => l[0] === "u").length, nN = cols.filter(([l]) => l[0] === "n").length;
+      t.append(el("tr", {}, el("th", {}, ""), el("th", { class: "c", colspan: nU }, "to USB"), el("th", { class: "c", colspan: nN }, "to the network"), el("th", { class: "c" }, "")),
+        el("tr", {}, el("th", {}, title), ...cols.map(([l]) => el("th", { class: "c" }, DST[l] || l))));
+      for (const src of rows) {
+        const i = pr.idx.indexOf(src);
+        t.append(el("tr", {}, el("td", {}, SRC[src] || src), ...cols.map(([l, d]) => {
+          if (self[src] === l) return el("td", { class: "c hint" }, "/");
+          const cb = el("input", { type: "checkbox", "aria-label": `${SRC[src] || src} to ${DST[l] || l}` }); cb.checked = (values[0x1000][i] >> d) & 1;
+          cb.onchange = async () => { const v = cb.checked ? values[0x1000][i] | (1 << d) : values[0x1000][i] & ~(1 << d); cb.checked = (await setValue(pr, i, v) >> d) & 1; };
+          return el("td", { class: "c" }, cb);
+        })));
+      }
+      return t;
+    }).filter(Boolean);
+    $("routes").replaceChildren(...tables);
   }
 }
 
@@ -555,7 +606,7 @@ const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes
   press: "The moment the switch goes down, every time. Never waits.", release: "The moment the switch comes up, every time, also after a long press.",
   tap: "On release, but only after a short press (shorter than the long-press time). Never after a long press.",
   long: "While the switch is still down, as soon as it has been held for the long-press time.", longrel: "On release after a long press.",
-  cont: "Every change of the pedal. What it can do:\n- CC: the value goes from a (heel) to b (toe) along the line's curve; b smaller than a reverses it\n- Internal clock: set tempo, sweeping between two tempos\n- Generator: scrub, the pedal picks the point (×1-×8 cycles per sweep)\nA pedal whose reading wobbles: set Smoothing in the pedal box above (light or strong).",
+  cont: "Every change of the pedal. What it can do:\n- CC: the value goes from a (heel) to b (toe) along the line's curve; b smaller than a reverses it\n- Internal clock: set tempo, sweeping between two tempos\n- Generator: scrub, the pedal picks the point (×1-×8 cycles per sweep)\nA pedal whose reading wobbles: set Smoothing in the pedal box above (light or strong), or in the PEDAL menu on the box.",
   toe: "Past 97 % of the travel.", leavetoe: "Back below 90 % after the toe. The gap stops it chattering.",
   heel: "Below 3 % of the travel.", leaveheel: "Back above 10 % after the heel.",
   up: "When the pedal crosses the value in \"At\" going up (2 steps of hysteresis).", down: "When the pedal crosses the value in \"At\" going down.",
@@ -690,7 +741,7 @@ function renderInfo() {
     if (pc) rows.push(el("span", {}, "Calibration"), el("span", { class: "row", style: "gap:10px" }, control(pc, j), pf ? control(pf, j) : ""));
     if (pi) rows.push(el("span", {}, "Pedal reads backwards"), el("span", {}, control(pi, j)));
     const ps = P(0x0108);                            // 0.9.20: for pedals whose reading wobbles (cheap pots)
-    if (ps) rows.push(el("span", {}, "Smoothing"), el("span", { class: "row", style: "gap:10px" }, control(ps, j), el("span", { class: "hint" }, "off / light / strong: a turn-around needs a bit more travel, so a wobbly pedal doesn't jump back")));
+    if (ps) rows.push(el("span", {}, "Smoothing"), el("span", { class: "row", style: "gap:10px" }, control(ps, j), el("span", { class: "hint" }, "off / light / strong: a turn-around needs a bit more travel, so a wobbly pedal doesn't jump back. Also in Menu › PEDAL on the box.")));
     card.push(el("div", { class: "kv3" }, ...rows));
     card.push(el("div", { class: "note" }, "This only corrects the hardware, for every line: turn it on for a pedal that sends its highest value at the heel. Curve and range are set per line."));
   } else {
@@ -1134,7 +1185,7 @@ function flash(b) { b.classList.add("flash"); clearTimeout(b._t); b._t = setTime
 // ---------- buttons ----------
 $("btnSave").onclick = async () => { const r = await send(C.COMMIT); const c = r.b(); if (c === 0) setUnsaved(false); else log("save: " + RESULT[c]); };
 $("btnRevert").onclick = async () => { await send(C.REVERT); await readAll(); render(); setUnsaved(false); };
-$("btnRouteStd").onclick = async () => { const p = P(0x1000); const std = [0x05, 0, 0x10, 0, 0x10, 0x0A]; for (let i = 0; i < p.count; i++) await setValue(p, i, std[i] ?? 0); render(); };
+$("btnRouteStd").onclick = async () => { const p = P(0x1000); const std = [0x05, 0, 0x10, 0, 0x10, 0x0A, 1 << 7, 1 << 8, 1 << 5, 1 << 6]; for (let i = 0; i < p.count; i++) await setValue(p, i, std[i] ?? 0); render(); };   // 0.9.21: + USB 3/4 <-> network 3/4
 $("btnReset").onclick = async () => {
   if (!confirm("Reset ALL settings on the box (names, calibrations, routing, display, network) to the defaults?")) return;
   const r = await send(C.RESET, [0x52, 0x45, 0x53, 0x54], 3000); const c = r.b();
