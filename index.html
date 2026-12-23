@@ -191,17 +191,18 @@
       <div id="gensUi"></div>
     </section>
 
-    <section data-sec="midi">
-      <h2>MIDI</h2>
-      <div class="row" style="margin-bottom:14px" id="midiTop"></div>
-      <div id="clockBox" class="hidden" style="margin-bottom:16px"><h3>Clock</h3><div id="clockUi"></div></div>
-      <h3>Port names</h3>
-      <p class="hint" style="margin:0 0 8px">How the ports show up on the computer. "#" = the box ID. USB names change when the box connects again (unplug it, or change USB power); network names at the next power-up. Routing decides what each port carries.</p>
-      <div style="overflow-x:auto; margin-bottom:16px"><table id="portNames"></table></div>
-      <h3>Routing</h3>
-      <p class="hint" style="margin:0 0 8px">Rows: where MIDI comes from. Columns: where it goes. A port never sends back to itself. TRS IN → TRS OUT is MIDI thru (a synth that echoes its input makes a loop). Ports 1-2 are also in Menu › MIDI › Routing on the box; ports 3-4 only here.</p>
-      <div style="overflow-x:auto" id="routes"></div>
-      <div class="row" style="margin-top:8px"><button id="btnRouteStd">Standard routes</button></div>
+    <section data-sec="midi" style="background:transparent; border:0; padding:0">   <!-- 0.9.26: one card per part, as in Settings -->
+      <div style="display:flex; flex-direction:column; gap:16px">
+        <section><h2>MIDI</h2><div id="midiTop"></div></section>
+        <section><h2>Port names</h2>
+          <p class="hint" style="margin:0 0 8px">How the ports show up on the computer. "#" = the box ID. USB names change when the box connects again (unplug it, or change USB power); network names at the next power-up. Routing decides what each port carries.</p>
+          <div style="overflow-x:auto"><table id="portNames"></table></div></section>
+        <section id="clockBox" class="hidden"><h2>Clock</h2><div id="clockUi"></div></section>
+        <section><h2>Routing</h2>
+          <p class="hint" style="margin:0 0 8px">Rows: where MIDI comes from. Columns: where it goes. A port never sends back to itself. TRS IN → TRS OUT is MIDI thru (a synth that echoes its input makes a loop). Ports 1-2 are also in Menu › MIDI › Routing on the box; ports 3-4 only here.</p>
+          <div style="overflow-x:auto" id="routes"></div>
+          <div class="row" style="margin-top:8px"><button id="btnRouteStd">Standard routes</button></div></section>
+      </div>
     </section>
 
     <section data-sec="curves" class="soonbox">
@@ -1176,13 +1177,15 @@ function renderLayers() {
   const pick = [];
   const ppu = P(0x0405);                           // 0.9.25 pick-up
   if (ppu) {
-    const pu = control(ppu, 0); pu.id = "selPickup"; pu.setAttribute("aria-label", "Pick-up after a layer change");
-    pick.push(el("div", { class: "row", style: "gap:10px; margin:4px 0 12px; flex-wrap:wrap" }, el("span", {}, "Pick-up after a layer change (all layers)"), pu,
-      el("button", { class: "helpbtn", id: "btnPickupHelp", onclick: () => { pickupHelpOpen = !pickupHelpOpen; $("pickupHelp").classList.toggle("hidden", !pickupHelpOpen); } }, "What is pick-up?")));
+    const pu = control(ppu, 0); pu.id = "selPickup"; pu.setAttribute("aria-label", "Pedals after a layer change");
+    const PU_TXT = { off: "off (jump)", "pick-up": "pick-up", scaling: "value scaling" };   // 0.9.26
+    for (const o of pu.options) o.textContent = PU_TXT[o.textContent] || o.textContent;
+    pick.push(el("div", { class: "row", style: "gap:10px; margin:4px 0 12px; flex-wrap:wrap" }, el("span", {}, "Pedals after a layer change (all layers)"), pu,
+      el("button", { class: "helpbtn", id: "btnPickupHelp", onclick: () => { pickupHelpOpen = !pickupHelpOpen; $("pickupHelp").classList.toggle("hidden", !pickupHelpOpen); } }, "What do these mean?")));
     pick.push(el("div", { class: "helpbox" + (pickupHelpOpen ? "" : " hidden"), id: "pickupHelp", role: "dialog", "aria-label": "What pick-up does", style: "margin:0 0 12px" },
-      el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What pick-up does"),
+      el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "Pedals after a layer change"),
         el("button", { onclick: () => { pickupHelpOpen = false; $("pickupHelp").classList.add("hidden"); } }, "Close")),
-      helpText("After a layer change a pedal can be somewhere else than where its CC was left.\n- on (pick-up): a continuous CC line waits until the pedal reaches the value the box last sent on that CC and channel, then follows; no jump\n- off: the pedal sends its new position at once (the value jumps)\nMoving the pedal fast past the old value also takes over. Send all states sends everything at once, also pedals that are waiting. A CC the box hasn't sent yet doesn't wait.")));
+      helpText("After a layer change a pedal can be somewhere else than where its CC was left. What a continuous CC line does then:\n- off (jump): sends the pedal's position at once; the value jumps\n- pick-up: sends nothing until the pedal reaches the value the box last sent on that CC and channel (or moves fast past it), then follows\n- value scaling: starts from the old value and moves at once, in proportion: from where the pedal is to the toe it goes from the old value to the top of the line's range, to the heel down to the bottom; at the toe or heel both meet and the line follows the pedal again\nSend all states sends everything at once, also pedals that are still waiting or scaling. A CC the box hasn't sent yet just follows the pedal.")));
   }
   ui.replaceChildren(el("div", { class: "row", id: "layerPills" }, ...pills), card, ...pick,
     el("div", { style: "overflow-x:auto" }, el("table", { id: "layerTable" }, ...tr)),
