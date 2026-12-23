@@ -601,10 +601,10 @@ const AC_DOC = {
   realtime: ["Sends a MIDI real-time message on its own: start, stop, continue, or start / stop (each press the other one).",
        "It goes where the pedals' routing sends pedal messages, whatever the clock setting. For gear or software that listens to start / stop, for example while the box follows another clock.",
        "SW1 ring: press → MIDI real-time start / stop."],
-  generator: ["Controls one of the four generators (section Generators): start, stop, start / stop, runs while held, step, step back, reset to the start point, reverse, hold (sample & hold), or scrub.",
-       "Switch events start, stop and step a generator; \"runs while held\" needs \"held: on / off\". On a pedal (\"continuous\") the only choice is scrub: the pedal picks the point on the wave, in the list or in the range. The generator itself decides what it sends.",
+  generator: ["Controls one of the four generators (section Generators): start, stop, start / stop, runs while held, step, step back, reset to the start point, reverse, hold (sample & hold), pause, or scrub.",
+       "Switch events start, stop and step a generator. \"Runs while held\" and \"hold\" on the event \"held: on / off\": only while the switch is down (\"runs while held\" is only offered there). Hold freezes what it sends while the generator goes on (on release it jumps to where it is now); pause freezes the generator itself (it continues from the same point). On a pedal (\"continuous\") the only choice is scrub: the pedal picks the point on the wave, in the list or in the range. The generator itself decides what it sends.",
        "SW1 tip: tap release → G1 start / stop; long press → G1 reset. P1: continuous → G2 scrub."] };
-const GEN_MODE = ["start", "stop", "start / stop", "runs while held", "step", "step back", "reset to start", "reverse", "hold (sample & hold)", "scrub"];
+const GEN_MODE = ["start", "stop", "start / stop", "runs while held", "step", "step back", "reset to start", "reverse", "hold (sample & hold)", "scrub", "pause"];
 const CLOCK_MODE = ["start", "stop", "start / stop", "continue", "tap tempo", "set tempo"];
 const RT_MODE = ["start", "stop", "continue", "start / stop"];
 const LAYER_TARGET = ["A", "B", "C", "D", "E", "F", "G", "H", "next", "previous", "back"];
@@ -792,7 +792,7 @@ function renderInputs() {
     rmode.onchange = () => { cc.value = rmode.value; save(false); };
     const gsel = el("select", { class: "ac", "aria-label": "Generator" }, ...["G1", "G2", "G3", "G4"].map((t, q) => el("option", { value: q }, t))); gsel.value = Math.min(v[2], 3); gsel.disabled = empty;
     gsel.onchange = () => { cc.value = gsel.value; save(false); };
-    const gmode = el("select", { class: "ac", "aria-label": "What the generator does" }, ...GEN_MODE.map((t, q) => (evName === "cont") !== (q === 9) ? null : el("option", { value: q }, t)).filter(Boolean)); gmode.value = Math.min(v[3], 9); gmode.disabled = empty;
+    const gmode = el("select", { class: "ac", "aria-label": "What the generator does" }, ...GEN_MODE.map((t, q) => (evName === "cont") !== (q === 9) || (q === 3 && !heldEv && v[3] !== 3) ? null : el("option", { value: q }, t)).filter(Boolean)); gmode.value = Math.min(v[3], 10); gmode.disabled = empty;
     gmode.onchange = () => { a.value = gmode.value; save(false); };
     if (isGen) vals.replaceChildren(gmode);
     const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isRt ? [rmode] : isGen ? [gsel] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
@@ -821,7 +821,7 @@ function renderInputs() {
     el("div", { class: "hrow" }, el("b", {}, "Number"), el("span", {}, "The CC number, note number or program, 0-127. Each input starts with its own CC (PEDAL 1-4: 21-24, switches 40-49); templates use 102-119 for their extra lines.")),
     el("div", { class: "hrow" }, el("b", {}, "Delay"), el("span", {}, "Waits this long before the line sends (0-5000 ms, steps of 10). For a held line both the on and the off wait. Lines on the same event can be spread out in time this way.")),
     el("div", { class: "hrow" }, el("b", {}, "Channel"), el("span", {}, "\"global\" = the channel set in MIDI (and Menu › MIDI on the box); or 1-16 for this line only.")),
-    el("div", { class: "hrow" }, el("b", {}, "More actions"), el("span", {}, "Generators come in the next 0.9 update.")));
+    el("div", { class: "hrow" }, el("b", {}, "More actions"), el("span", {}, "Keystrokes, SysEx and transport (MMC) come later.")));
 }
 $("btnHelp").onclick = () => { $("evHelp").classList.toggle("hidden"); $("acHelp").classList.add("hidden"); };
 $("btnAcHelp").onclick = () => { $("acHelp").classList.toggle("hidden"); $("evHelp").classList.add("hidden"); };
@@ -957,7 +957,9 @@ function renderGens() {
     el("span", { class: "hint" }, `· ${genSendText(g)}`)));
   parts.push(el("p", { class: "hint", style: "margin:8px 0 0" }, users.length ? `Used by (layer shown): ${users.join(" · ")}` : `No line uses G${g + 1} yet: add a line with the action "Generator" in Inputs & lines.`));
   parts.push(el("p", { class: "hint", style: "margin:6px 0 0" }, "Smooth: a new value every 10 ms, only changes are sent. Steps: the cycle in even steps; a \"step\" line moves one step (smooth: an eighth of a cycle). Clock: the tempo of MIDI › Clock (internal or followed); synced generators start again from their start point when the clock starts. Also in Menu › Generators on the box (start / stop)."));
-  ui.replaceChildren(el("div", { class: "card" }, ...parts), genHelp());
+  const hb = el("div", { class: "row", style: "justify-content:flex-end; margin:-4px 0 8px" }, el("button", { class: "helpbtn", onclick: () => { genHelpOpen = !genHelpOpen; $("genHelp").classList.toggle("hidden", !genHelpOpen); } }, "What do the types, shapes and orders mean?"));
+  parts.splice(1, 0, hb, genHelp());
+  ui.replaceChildren(el("div", { class: "card" }, ...parts));
 }
 // 0.9.16: what the types, shapes and orders mean (linked from the Shape / Order field)
 const GEN_HELP = [
@@ -965,14 +967,15 @@ const GEN_HELP = [
   ["random", "Random", "Each step picks a new value in the range; nothing is stored, so it never plays the same sequence again. Random: any value. Random walk ± n: at most n away from the last value, so it wanders slowly. Random, no repeat: any value, but never the same one twice in a row (with a small range, every step is a change you hear). \"Every step\" is how often a new value comes; \"Plays\" is how many values before it stops (endless = until stopped)."],
   ["list", "List", "Your own values (up to 32: CC values, program numbers or notes, by what it sends). Next: in order, then from the start. Back: in reverse order. Ping-pong: forwards, then backwards (1 5 8 12 8 5 1 …). Shuffle: every value once per pass, in a new random order each pass. \"Plays\" counts passes through the list."],
   ["counter", "Counter", "Counts from the low to the high value of the range by the step (0, 10, 20 …). Wrap: after the top it starts at the low value again. Bounce: it turns around and counts back down. \"Plays\" counts passes."],
-  ["drive", "Driving it", "Time: a line \"start\" (or start / stop, runs while held) lets it run at its speed: free in seconds, or at the clock tempo. Switch: a \"step\" line moves it one step per press (a smooth wave: an eighth of a cycle). Pedal: a \"scrub\" line lets the pedal pick the point (heel = start, toe = end). Hold freezes what it sends (on a held line: while the switch is down)."]];
-function helpLink(t) { return el("a", { href: "#genHelp-" + GEN_HELP[t][0], class: "hint", style: "align-self:center", onclick: e => { e.preventDefault(); const d = $("genHelp"); d.open = true; const x = $("genHelp-" + GEN_HELP[t][0]); x.scrollIntoView({ block: "center" }); flash(x); } }, "what is this?"); }
+  ["drive", "Driving it", "Time: a line \"start\" (or start / stop, runs while held) lets it run at its speed: free in seconds, or at the clock tempo. Switch: a \"step\" line moves it one step per press (a smooth wave: an eighth of a cycle). Pedal: a \"scrub\" line lets the pedal pick the point (heel = start, toe = end). Hold freezes what it sends while the generator goes on; when hold ends it jumps to where it is now. Pause freezes the generator itself: it continues from the same point. On a \"held: on / off\" line both last only while the switch is down; on other events each one switches them on or off."]];
+function helpLink(t) { return el("a", { href: "#genHelp-" + GEN_HELP[t][0], class: "hint", style: "align-self:center", onclick: e => { e.preventDefault(); const d = $("genHelp"); genHelpOpen = true; d.classList.remove("hidden"); const x = $("genHelp-" + GEN_HELP[t][0]); x.scrollIntoView({ block: "center" }); flash(x); } }, "what is this?"); }
 let genHelpOpen = false;
-function genHelp() {
-  const d = el("details", { id: "genHelp", class: "card", style: "margin-top:12px", ontoggle: () => { genHelpOpen = d.open; } }); if (genHelpOpen) d.open = true;
-  d.append( el("summary", { style: "cursor:pointer; font-weight:600" }, "What do the types, shapes and orders mean?"),
-    ...GEN_HELP.map(([id, h, txt]) => el("div", { id: "genHelp-" + id, class: "hrow", style: "margin-top:8px" }, el("b", {}, h), el("span", {}, txt))));
-  return d;
+function genHelp() {               // 0.9.17: the same style as "When does each event happen?"
+  const box = el("div", { class: "helpbox" + (genHelpOpen ? "" : " hidden"), id: "genHelp", role: "dialog", "aria-label": "What generator types mean" },
+    el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What the types, shapes and orders mean"),
+      el("button", { onclick: () => { genHelpOpen = false; box.classList.add("hidden"); } }, "Close")),
+    ...GEN_HELP.map(([id, h, txt]) => el("div", { id: "genHelp-" + id, class: "hrow" }, el("b", {}, h), el("span", {}, txt))));
+  return box;
 }
 function renderLayers() {
   const ui = $("layersUi"), has = !!P(0x0600);
