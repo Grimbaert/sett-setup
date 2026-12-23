@@ -566,7 +566,7 @@ const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes
   movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
   stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
   stopup: "When a toe-wards movement ends:\n- the pedal rests, or\n- it turns back heel-wards (4 steps)", stopdown: "When a heel-wards movement ends:\n- the pedal rests, or\n- it turns back toe-wards (4 steps)" };
-const AC_ORDER = ["cc", "cctoggle", "ccpulse", "note", "pc", "clock", "realtime", "generator", "layer", "sendall"];   // 0.9.13: the order in the action list
+const AC_ORDER = ["cc", "cctoggle", "ccpulse", "note", "pc", "realtime", "clock", "generator", "layer", "sendall"];   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
 const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator" };
 const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
   note: "Note on with velocity a; off on release (held) or after b × 10 ms.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back.", clock: "Start, stop, continue, tap tempo or set the tempo of the box's internal clock (nothing when the box follows another clock).",
@@ -612,9 +612,9 @@ const AC_DOC = {
        "Choices:\n- start\n- stop\n- continue\n- start / stop: each press the other one\nIt goes where the pedals' routing sends pedal messages, whatever the clock setting: for gear or software that listens to start / stop, also while the box follows another clock.",
        "Example:\n- SW1 ring: press → MIDI real-time start / stop"],
   generator: ["Controls one of the four generators (section Generators). The generator itself decides what it sends.",
-       "On a switch (one-time events):\n- start / stop / start / stop\n- restart / stop: stopped → from the start point and run; running → stop\n- step / step back: one step\n- reset to start: back to the start point\n- reverse: runs or steps the other way\n- hold (sample & hold): each time on / off; what it sends freezes, the generator goes on and jumps on when hold ends\nOn \"held: on / off\":\n- runs while held\n- pause while held: the generator stands still, then continues from the same point\n- hold while held\nOn a pedal (continuous):\n- scrub: the pedal picks the point on the wave, in the list or in the range; ×1-×8: how many cycles one heel-to-toe sweep runs through",
+       "On a switch (one-time events), running it:\n- start: runs on from where it is\n- restart: from the start point and run (also when it runs)\n- start / stop: each time the other one\n- restart / stop: stopped → from the start point and run; running → stop\n- stop\nStepping:\n- step / step back: one step\n- reset to start: back to the start point\n- reverse: runs or steps the other way\nFreezing:\n- hold (sample & hold): each time on / off; what it sends freezes, the generator goes on and jumps on when hold ends\nOn \"held: on / off\" (and every choice above, on the press):\n- runs while held\n- pause while held: the generator stands still, then continues from the same point\n- hold while held\nOn a pedal (continuous):\n- scrub: the pedal picks the point on the wave, in the list or in the range; ×1-×8: how many cycles one heel-to-toe sweep runs through",
        "Examples:\n- SW1 tip: tap release → G1 start / stop; long press → G1 reset\n- P1: continuous → G2 scrub ×2"] };
-const GEN_MODE = ["start", "stop", "start / stop", "runs while held", "step", "step back", "reset to start", "reverse", "hold (sample & hold)", "scrub", "pause while held", "restart / stop"];
+const GEN_MODE = ["start", "stop", "start / stop", "runs while held", "step", "step back", "reset to start", "reverse", "hold (sample & hold)", "scrub", "pause while held", "restart / stop", "restart"];
 const GEN_HELD_ONLY = [3, 10];   // offered on "held: on / off" only (hold shows as "hold while held" there)
 const CLOCK_MODE = ["start", "stop", "start / stop", "continue", "tap tempo", "set tempo"];
 const RT_MODE = ["start", "stop", "continue", "start / stop"];
@@ -699,9 +699,27 @@ function renderInfo() {
   }
   $("inInfo").replaceChildren(...card);
 }
-function renderInputs() {
+// 0.9.19: options in labelled groups ([[group label, [[value, text], …]], …]; empty groups left out)
+function grouped(groups) {
+  const gs = groups.filter(([, o]) => o.length);
+  if (gs.length === 1) return gs[0][1].map(([v, t]) => el("option", { value: v }, t));
+  return gs.map(([l, o]) => { const g = document.createElement("optgroup"); g.label = l; g.append(...o.map(([v, t]) => el("option", { value: v }, t))); return g; });
+}
+// 0.9.19: a redraw that doesn't come from the line being edited waits while a list in the lines table is open
+// (rebuilding the table closed the open list, so the lower entries couldn't be picked)
+let renderWaiting = false, listOpen = null, listOpenAt = 0;
+const flushRender = () => { listOpen = null; if (renderWaiting) { renderWaiting = false; setTimeout(() => renderInputs(true), 0); } };
+document.addEventListener("mousedown", e => { const t = e.target.closest && e.target.closest("#lines select"); if (t && t !== listOpen) { listOpen = t; listOpenAt = Date.now(); } else flushRender(); }, true);
+document.addEventListener("change", e => { if (listOpen && e.target === listOpen) listOpen = null; }, true);
+document.addEventListener("focusout", e => { if (listOpen && e.target === listOpen) flushRender(); }, true);
+document.addEventListener("keydown", e => { if (listOpen && (e.key === "Escape" || e.key === "Enter" || e.key === "Tab")) flushRender(); }, true);
+function renderInputs(force) {
   const pl = P(0x0400), pt = P(0x0401), pn = P(0x0300);
   if (!params.length) return;
+  const ae = document.activeElement;
+  if (!force && listOpen && document.contains(listOpen) && Date.now() - listOpenAt < 15000) { renderWaiting = true; return; }
+  const keep = ae && ae.closest && ae.closest("#lines tr[data-line]") ? [ae.closest("tr").dataset.line, [...ae.closest("tr").querySelectorAll("select, input")].indexOf(ae)] : null;
+  requestAnimationFrame(() => { if (!keep) return; const r = document.querySelector(`#lines tr[data-line="${keep[0]}"]`); const f = r && r.querySelectorAll("select, input")[keep[1]]; if (f && document.activeElement === document.body) f.focus({ preventScroll: true }); });
   renderPick(); renderInfo();
   $("inName").replaceChildren(pn ? control(pn, lineInput, () => { renderPick(); refreshLiveNames(); }) : el("span", { class: "hint" }, "—"));
   if (pn) { const t = $("inName").firstChild; t.style.width = "100%"; t.setAttribute("aria-label", "Name"); }
@@ -744,8 +762,13 @@ function renderInputs() {
   rowsShown.forEach((k, pos) => {
     const idx = lineInput * 8 + k, v = lineAt(k);
     const evName = ev[v[0]] || "-", acName = ac[v[1]] || "-";
-    const evSel = el("select", { class: "ev", "aria-label": "Event" }, el("option", { value: 0 }, EV_LABEL["-"]), ...allowed.filter(n => n !== "onoff" || evName === "onoff").map(n => el("option", { value: ev.indexOf(n) }, EV_LABEL[n] || n))); evSel.value = v[0];
-    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...AC_ORDER.map(n => ac.indexOf(n)).concat(ac.map((n, i) => i).filter(i => i && !AC_ORDER.includes(ac[i]))).filter(i => i > 0).map(i => el("option", { value: i }, AC_LABEL[ac[i]] || ac[i]))); acSel.value = v[1] || 1;
+    const evOk = n => allowed.includes(n) && (n !== "onoff" || evName === "onoff") && ev.indexOf(n) > 0, evo = ns => ns.filter(evOk).map(n => [ev.indexOf(n), EV_LABEL[n] || n]);
+    const evSel = el("select", { class: "ev", "aria-label": "Event" }, el("option", { value: 0 }, EV_LABEL["-"]), ...grouped(sw ? [["Down and up", evo(["held", "onoff", "press", "release"])], ["Short presses", evo(["tap", "dtap"])], ["Long press", evo(["long", "longrel"])]]
+      : [["Following the pedal", evo(["cont"])], ["At the ends", evo(["toe", "leavetoe", "heel", "leaveheel"])], ["At a value", evo(["up", "down", "zonein", "zoneout"])], ["Movement", evo(["moveup", "movedown", "stop", "stopup", "stopdown"])]]));
+    evSel.value = v[0];
+    const aco = ns => ns.map(n => ac.indexOf(n)).filter(i => i > 0).map(i => [i, AC_LABEL[ac[i]] || ac[i]]);
+    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "note", "pc", "realtime"])], ["Control the box", aco(["clock", "generator", "layer", "sendall"])],
+      ["Other", ac.map((n, i) => i).filter(i => i && !AC_ORDER.includes(ac[i])).map(i => [i, AC_LABEL[ac[i]] || ac[i]])]])); acSel.value = v[1] || 1;
     const num = (val, min = 0, max = 127, aria = "") => el("input", { type: "number", min, max, value: val, "aria-label": aria });
     const isLayer = acName === "layer", isClock = acName === "clock", isRt = acName === "realtime", isGen = acName === "generator";
     const isNote = acName === "note", isPc = acName === "pc", isAll = acName === "sendall" || isLayer || isClock || isRt || isGen, isZone = evName === "zonein" || evName === "zoneout";
@@ -782,13 +805,14 @@ function renderInputs() {
       const inp = lineInput, prev = values[0x0400].slice(inp * 8, inp * 8 + 8).map(x => x && x.slice());
       values[0x0400][idx] = await setValue(pl, idx, nv.slice(0, nb).map(x => Math.max(0, Math.min(127, x))));
       if (k === extraRow) extraRow = -1;
-      await refreshLineViews(); await refreshLayerInfo(); renderInputs();
+      await refreshLineViews(); await refreshLayerInfo(); renderInputs(true);
       const now = values[0x0400][idx], was = prev[k];   // ask only when CC or channel changed, or a new line
       if (usedLine(now) && (!usedLine(was) || was[2] !== now[2] || effCh(was) !== effCh(now))) askCc(ccClashes(inp, [k]), () => restoreLines(inp, prev));
     };
     evSel.onchange = () => save(true);
     for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay]) f.onchange = () => save(false);
-    const cmode = el("select", { class: "ac", "aria-label": "Clock mode" }, ...CLOCK_MODE.map((t, q) => evName === "cont" && q !== 5 ? null : el("option", { value: q }, t)).filter(Boolean)); cmode.value = Math.min(v[2], 5); cmode.disabled = empty;
+    const cmo = qs => qs.filter(q => evName !== "cont" || q === 5).map(q => [q, CLOCK_MODE[q]]);
+    const cmode = el("select", { class: "ac", "aria-label": "Clock mode" }, ...grouped([["Transport", cmo([0, 2, 1, 3])], ["Tempo", cmo([4, 5])]])); cmode.value = Math.min(v[2], 5); cmode.disabled = empty;
     cmode.onchange = () => { cc.value = cmode.value; save(false); };
     const bpm1 = el("input", { type: "number", min: 30, max: 300, value: (v[3] | ((v[6] || 0) << 7)) || 120, "aria-label": "Tempo (BPM)" }), bpm2 = el("input", { type: "number", min: 30, max: 300, value: (v[4] | ((v[10] ?? 0) << 7)) || 180, "aria-label": "Second tempo (BPM)" });
     bpm1.style.width = bpm2.style.width = "3.6em";
@@ -797,13 +821,16 @@ function renderInputs() {
     const clockVals = isClock && v[2] === 5 ? (evName === "cont" ? [bpm1, " ", el("span", { class: "hint" }, "→"), " ", bpm2, " ", el("span", { class: "hint" }, "BPM")] : [bpm1, " ", el("span", { class: "hint" }, "BPM")]) : [];
     const vals = el("td", { style: "white-space:nowrap" }, ...(isClock ? clockVals : isPc || isAll ? [] : [a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : [])]));
     const users = empty || !CC_ACTIONS.includes(acName) ? [] : ccUsers(v[2], effCh(v), lineInput);
-    const tgt = el("select", { class: "ac", "aria-label": "Layer to go to" }, ...LAYER_TARGET.map((t, q) => el("option", { value: q }, t))); tgt.value = Math.min(v[2], 10); tgt.disabled = empty;
+    const tgt = el("select", { class: "ac", "aria-label": "Layer to go to" }, ...grouped([["Layer", [0, 1, 2, 3, 4, 5, 6, 7].map(q => [q, LAYER_TARGET[q]])], ["Move", [8, 9, 10].map(q => [q, LAYER_TARGET[q]])]])); tgt.value = Math.min(v[2], 10); tgt.disabled = empty;
     tgt.onchange = () => { cc.value = tgt.value; save(false); };
-    const rmode = el("select", { class: "ac", "aria-label": "Real-time message" }, ...RT_MODE.map((t, q) => el("option", { value: q }, t))); rmode.value = Math.min(v[2], 3); rmode.disabled = empty;
+    const rmode = el("select", { class: "ac", "aria-label": "Real-time message" }, ...[0, 3, 1, 2].map(q => el("option", { value: q }, RT_MODE[q]))); rmode.value = Math.min(v[2], 3); rmode.disabled = empty;
     rmode.onchange = () => { cc.value = rmode.value; save(false); };
     const gsel = el("select", { class: "ac", "aria-label": "Generator" }, ...["G1", "G2", "G3", "G4"].map((t, q) => el("option", { value: q }, t))); gsel.value = Math.min(v[2], 3); gsel.disabled = empty;
     gsel.onchange = () => { cc.value = gsel.value; save(false); };
-    const gmode = el("select", { class: "ac", "aria-label": "What the generator does" }, ...GEN_MODE.map((t, q) => (evName === "cont") !== (q === 9) || (GEN_HELD_ONLY.includes(q) && !heldEv && v[3] !== q) ? null : el("option", { value: q }, q === 8 && heldEv ? "hold while held" : t)).filter(Boolean)); gmode.value = Math.min(v[3], 11); gmode.disabled = empty;
+    const gmo = qs => qs.map(q => [q, GEN_MODE[q]]), RUN = [0, 12, 2, 11, 1], STEP = [4, 5, 6, 7];
+    const gmode = el("select", { class: "ac", "aria-label": "What the generator does" }, ...grouped(evName === "cont" ? [["Pedal", gmo([9])]]
+      : heldEv ? [["While held", [[3, GEN_MODE[3]], [10, GEN_MODE[10]], [8, "hold while held"]]], ["When pressed", gmo([...RUN, ...STEP])]]
+      : [["Run", gmo(RUN)], ["Step", gmo(STEP)], ["Freeze", gmo([8])], ["", v[3] === 3 || v[3] === 10 ? gmo([v[3]]) : []]])); gmode.value = Math.min(v[3], 12); gmode.disabled = empty;
     gmode.onchange = () => { a.value = gmode.value; save(false); };
     const gmul = el("select", { class: "ac", "aria-label": "Cycles per pedal sweep" }, ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => el("option", { value: n }, "×" + n))); gmul.value = Math.max(1, Math.min(8, v[4] || 1)); gmul.disabled = empty;
     gmul.onchange = () => { b.value = gmul.value; save(false); };   // 0.9.18: scrub x1-x8 (line b)
@@ -980,7 +1007,7 @@ const GEN_HELP = [
   ["random", "Random", "Each step picks a new value in the range. Nothing is stored, so it never plays the same sequence again. Kinds:\n- random: any value\n- random walk ± n: at most n away from the last value, so it wanders slowly\n- random, no repeat: any value, but never the same one twice in a row (with a small range every step is a change you hear)\nSettings:\n- every step: how often a new value comes\n- plays: how many values before it stops (endless = until stopped)"],
   ["list", "List", "Your own values: up to 32 CC values, program numbers or notes (by what it sends). Orders:\n- next: in order, then from the start\n- back: in reverse order\n- ping-pong: forwards, then backwards (1 5 8 12 8 5 1 …)\n- shuffle: every value once per pass, in a new random order each pass\nPlays counts passes through the list."],
   ["counter", "Counter", "Counts from the low to the high value of the range by the step (0, 10, 20 …). At the end:\n- wrap: starts at the low value again\n- bounce: turns around and counts back down\nPlays counts passes."],
-  ["drive", "Driving it", "Lines with the action \"Generator\" drive it:\n- time: start, start / stop, restart / stop or runs while held lets it run at its speed (free in seconds, or at the clock tempo)\n- switch: a \"step\" line moves it one step per press (a smooth wave: an eighth of a cycle)\n- pedal: a \"scrub\" line lets the pedal pick the point (heel = start, toe = end of ×1-×8 cycles)\nFreezing it:\n- hold: what it sends freezes, the generator goes on; when hold ends it jumps to where it is now\n- pause while held: the generator stands still while the switch is down, then continues from the same point"]];
+  ["drive", "Driving it", "Lines with the action \"Generator\" drive it:\n- time: start, restart, start / stop, restart / stop or runs while held lets it run at its speed (free in seconds, or at the clock tempo)\n- switch: a \"step\" line moves it one step per press (a smooth wave: an eighth of a cycle)\n- pedal: a \"scrub\" line lets the pedal pick the point (heel = start, toe = end of ×1-×8 cycles)\nFreezing it:\n- hold: what it sends freezes, the generator goes on; when hold ends it jumps to where it is now\n- pause while held: the generator stands still while the switch is down, then continues from the same point"]];
 let genHelpOpen = false;
 function genHelp() {               // 0.9.17: the same style as "When does each event happen?"
   const box = el("div", { class: "helpbox" + (genHelpOpen ? "" : " hidden"), id: "genHelp", role: "dialog", "aria-label": "What generator types mean" },
