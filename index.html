@@ -134,7 +134,8 @@
       <p class="lead">The box's inputs live. Move a pedal or press a switch: its card lights up. Click a card to open that input.</p>
       <div class="live" id="live"></div>
       <p id="sendAllRow" class="hidden" style="margin:12px 0 0"><button id="btnSendAll" title="Sends every pedal value, toggle and held switch again, e.g. after opening a project">Send all states</button>
-        <span class="hint">The computer gets where every pedal and switch is now.</span></p>
+        <span class="hint">The computer gets where every pedal and switch is now.</span>
+        <button class="btnPanic" id="btnPanicLive" style="margin-left:16px" title="All notes off, all sound off and sustain off on every port and channel">MIDI panic</button></p>
       <h3 style="margin-top:18px">Sent (newest first)</h3>
       <div class="mono" id="sentLog"><div class="hint">Move a pedal or press a switch.</div></div>
     </section>
@@ -461,7 +462,7 @@ function render() {
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
   const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
-    0x0108, 0x0501, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814]);   // 0.9.16: generators (own section)
+    0x0108, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814]);   // 0.9.16: generators (own section)
   const LABEL = { 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages (letter + name on a change)", 0x0016: "Clock messages (start, stop, tempo)", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
   for (const p of params) {
@@ -481,6 +482,12 @@ function render() {
   $("live").replaceChildren(...lv);
   const psa = P(0x0403); $("sendAllRow").classList.toggle("hidden", !psa);   // 0.9.0
   $("btnSendAll").onclick = async () => { if (psa) { await setValue(psa, 0, 1); const b = $("btnSendAll"); b.textContent = "Sent ✓"; setTimeout(() => b.textContent = "Send all states", 1200); } };
+  // 0.9.25 MIDI panic (Pedals now, MIDI section)
+  const ppn = P(0x0406);
+  for (const b of document.querySelectorAll(".btnPanic")) {
+    b.classList.toggle("hidden", !ppn);
+    b.onclick = async () => { if (!ppn) return; await setValue(ppn, 0, 1); log("MIDI panic: all notes off on every port"); const t = b.textContent; b.textContent = "Sent ✓"; setTimeout(() => b.textContent = t, 1200); };
+  }
   refreshLiveNames();
   show(section);
 }
@@ -527,6 +534,7 @@ function renderClock() {
       helpText("Clock:\n- off: no clock\n- internal (the box): the box is the clock, 24 ticks per quarter note, always running; Start / Stop is the transport\n- follow a port: the box measures the clock coming in there (tempo, start / stop); that clock goes where the routing sends it, and also to the ports ticked under \"Clock and start / stop go to\"\nLines that work with the clock:\n- Internal clock: start, stop, continue, tap tempo or set the tempo (internal clock only); on a pedal, set tempo sweeps between two tempos\n- MIDI real-time: start, stop or continue on their own, whatever the clock\nAlso on the box in Menu › MIDI › Clock.")));
 }
 let clockHelpOpen = false;   // 0.9.24
+let pickupHelpOpen = false;  // 0.9.25
 let restartWait = null;   // 0.9.21: the box restarts after a change of ports: connect again when it's back
 function waitForRestart(n) {
   status(`the box saves and restarts with ${n} ports…`); log(`ports: ${n} — the box saves and restarts; the page connects again`);
@@ -560,7 +568,11 @@ function renderMidi() {
   for (const c of [chCtl, portsSel]) if (c) { c.style.width = "5.5em"; c.style.boxSizing = "border-box"; }   // 0.9.24: same width, lined up
   $("midiTop").replaceChildren(el("div", { style: "display:grid; grid-template-columns:max-content max-content 1fr; gap:10px 12px; align-items:center" },
     ...(chCtl ? [el("span", {}, "Global channel"), chCtl, el("span", { class: "hint" }, "Lines on \"global\" use this channel; a line can have its own.")] : []),
-    ...(portsSel ? [el("span", {}, "Ports"), portsSel, el("span", { class: "hint" }, "USB ports and network sessions: 2 or 4. Changing it saves and restarts the box.")] : [])));
+    ...(portsSel ? [el("span", {}, "Ports"), portsSel, el("span", { class: "hint" }, "USB ports and network sessions: 2 or 4. Changing it saves and restarts the box.")] : []),
+    ...(P(0x0406) ? [el("span", {}, "Stuck notes"), el("button", { class: "btnPanic", id: "btnPanicMidi", style: "width:auto" }, "MIDI panic"),
+      el("span", { class: "hint" }, "All notes off, all sound off and sustain off on every port and all 16 channels, whatever the routing. Also in Menu › MIDI and as a line action.")] : [])));
+  { const ppn = P(0x0406), b = $("btnPanicMidi");   // 0.9.25
+    if (b) b.onclick = async () => { await setValue(ppn, 0, 1); log("MIDI panic: all notes off on every port"); b.textContent = "Sent ✓"; setTimeout(() => b.textContent = "MIDI panic", 1200); }; }
   renderClock();
   // port names (0.8.1): one row per port, USB and network side by side (0.9.21: ports 3-4 with 4 ports)
   const pp = P(0x0500);
@@ -629,10 +641,10 @@ const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes
   movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
   stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
   stopup: "When a toe-wards movement ends:\n- the pedal rests, or\n- it turns back heel-wards (4 steps)", stopdown: "When a heel-wards movement ends:\n- the pedal rests, or\n- it turns back toe-wards (4 steps)" };
-const AC_ORDER = ["cc", "cctoggle", "ccpulse", "note", "noteon", "noteoff", "pc", "realtime", "clock", "generator", "layer", "sendall"];   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
-const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", noteon: "Note on", noteoff: "Note off", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator" };
+const AC_ORDER = ["cc", "cctoggle", "ccpulse", "note", "noteon", "noteoff", "pc", "realtime", "panic", "clock", "generator", "layer", "sendall"];   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
+const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", noteon: "Note on", noteoff: "Note off", panic: "MIDI panic", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator" };
 const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
-  note: "Note on with velocity a; off on release (held) or after b × 10 ms.", noteon: "Only the note on (velocity a); a Note off line ends it.", noteoff: "Only the note off for that note number.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back.", clock: "Start, stop, continue, tap tempo or set the tempo of the box's internal clock (nothing when the box follows another clock).",
+  note: "Note on with velocity a; off on release (held) or after b × 10 ms.", noteon: "Only the note on (velocity a); a Note off line ends it.", noteoff: "Only the note off for that note number.", panic: "All notes off, all sound off and sustain off on every port and channel.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back.", clock: "Start, stop, continue, tap tempo or set the tempo of the box's internal clock (nothing when the box follows another clock).",
   realtime: "Sends MIDI start, stop or continue on its own, where the pedals' routing goes.",
   generator: "Controls generator G1-G4: start, stop, step, reset… On a pedal: scrub (the pedal picks the point)." };
 const CC_ACTIONS = ["cc", "cctoggle", "ccpulse"];
@@ -666,6 +678,9 @@ const AC_DOC = {
   noteoff: ["Sends only a note off for the note number, on the line's channel.",
        "Ends a note started by a Note on line (or one sent by something else). Not for \"continuous\".",
        "Example:\n- leave toe → Note off 48"],
+  panic: ["MIDI panic: stops every sound the box may have started, and stuck notes from elsewhere.",
+       "What it sends, on every port the box has (whatever the routing) and on all 16 channels:\n- sustain off (CC 64 = 0)\n- all sound off (CC 120)\n- all notes off (CC 123)\nGenerators that send notes stop. Also in Menu › MIDI on the box and as a button on \"Pedals now\" and in MIDI. Not for \"continuous\".",
+       "Example:\n- long press on SW1 tip → MIDI panic"],
   pc: ["Sends a Program change with the number (0-127) on the line's channel.",
        "For presets and scenes, on a one-time event only. The display shows \"PC n\".",
        "Examples:\n- two switches for presets: press → PC 1 on one, press → PC 2 on the other\n- back to the first: double tap → PC 0"],
@@ -847,12 +862,12 @@ function renderInputs(force) {
     evSel.value = v[0];
     const aco = ns => ns.map(n => ac.indexOf(n)).filter(i => i > 0).map(i => [i, AC_LABEL[ac[i]] || ac[i]]);
     const contEv = evName === "cont", contOk = n => !contEv || AC_CONT.includes(n);   // 0.9.20: "continuous" only offers what works on it
-    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "note", "noteon", "noteoff", "pc", "realtime"].filter(contOk))], ["Control the box", aco(["clock", "generator", "layer", "sendall"].filter(contOk))],
+    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "note", "noteon", "noteoff", "pc", "realtime", "panic"].filter(contOk))], ["Control the box", aco(["clock", "generator", "layer", "sendall"].filter(contOk))],
       ["Other", contEv ? [] : ac.map((n, i) => i).filter(i => i && !AC_ORDER.includes(ac[i])).map(i => [i, AC_LABEL[ac[i]] || ac[i]])]])); acSel.value = v[1] || 1;
     const num = (val, min = 0, max = 127, aria = "") => el("input", { type: "number", min, max, value: val, "aria-label": aria });
     const isLayer = acName === "layer", isClock = acName === "clock", isRt = acName === "realtime", isGen = acName === "generator";
     const isNoteOn = acName === "noteon", isNoteOff = acName === "noteoff";   // 0.9.24
-    const isNote = acName === "note", isPc = acName === "pc" || isNoteOff, isAll = acName === "sendall" || isLayer || isClock || isRt || isGen, isZone = evName === "zonein" || evName === "zoneout";
+    const isNote = acName === "note", isPc = acName === "pc" || isNoteOff, isAll = acName === "sendall" || acName === "panic" || isLayer || isClock || isRt || isGen, isZone = evName === "zonein" || evName === "zoneout";
     const anyNote = isNote || isNoteOn || isNoteOff;
     const cc = num(v[2], 0, 127, anyNote ? "Note number" : isPc ? "Program" : "CC number"), a = num(v[3], 0, 127, isNote || isNoteOn ? "Velocity" : "First value"),
       b = num(v[4], 0, 127, isNote ? "Length (x 10 ms)" : "Second value"), at = num(v[6], 0, 127, isZone ? "Zone from" : "At value"), hi = num(v[10] ?? 127, 0, 127, "Zone to");
@@ -1158,7 +1173,18 @@ function renderLayers() {
     tr.push(el("tr", { "data-in": i }, ...cells));
   }
   const free = values[0x0606] ? values[0x0606][0] : null;
-  ui.replaceChildren(el("div", { class: "row", id: "layerPills" }, ...pills), card,
+  const pick = [];
+  const ppu = P(0x0405);                           // 0.9.25 pick-up
+  if (ppu) {
+    const pu = control(ppu, 0); pu.id = "selPickup"; pu.setAttribute("aria-label", "Pick-up after a layer change");
+    pick.push(el("div", { class: "row", style: "gap:10px; margin:4px 0 12px; flex-wrap:wrap" }, el("span", {}, "Pick-up after a layer change (all layers)"), pu,
+      el("button", { class: "helpbtn", id: "btnPickupHelp", onclick: () => { pickupHelpOpen = !pickupHelpOpen; $("pickupHelp").classList.toggle("hidden", !pickupHelpOpen); } }, "What is pick-up?")));
+    pick.push(el("div", { class: "helpbox" + (pickupHelpOpen ? "" : " hidden"), id: "pickupHelp", role: "dialog", "aria-label": "What pick-up does", style: "margin:0 0 12px" },
+      el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What pick-up does"),
+        el("button", { onclick: () => { pickupHelpOpen = false; $("pickupHelp").classList.add("hidden"); } }, "Close")),
+      helpText("After a layer change a pedal can be somewhere else than where its CC was left.\n- on (pick-up): a continuous CC line waits until the pedal reaches the value the box last sent on that CC and channel, then follows; no jump\n- off: the pedal sends its new position at once (the value jumps)\nMoving the pedal fast past the old value also takes over. Send all states sends everything at once, also pedals that are waiting. A CC the box hasn't sent yet doesn't wait.")));
+  }
+  ui.replaceChildren(el("div", { class: "row", id: "layerPills" }, ...pills), card, ...pick,
     el("div", { style: "overflow-x:auto" }, el("table", { id: "layerTable" }, ...tr)),
     el("p", { class: "hint" }, `Layers in use: ${n} (next / previous go through these). Own lines left for layers B-H: ${free ?? "?"}. `,
       "An input that takes its lines from the base also shares its toggle state, so a looper that's on stays on when the layer changes; with own lines it has its own state, unless \"share\" is on. ",
