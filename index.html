@@ -425,7 +425,7 @@ const DEFAULT_LABEL = ["PEDAL 1","PEDAL 2","PEDAL 3","PEDAL 4","P1 TIP","P1 RING
 const TYPE_NAME = ["nothing plugged in", "settling…", "switch pedal", "expression pedal"];
 // sections as in the demo (web/demo); greyed ones come with a later firmware
 const NAV = [["live", "Pedals now", ""], ["inputs", "Inputs & lines", ""], ["layers", "Layers", "0.9"], ["gens", "Generators", "0.9"],
-             ["midi", "MIDI, ports & routing", ""], ["curves", "Curves", "0.9"], ["settings", "Settings", ""], ["backup", "Profiles & backup", ""]];
+             ["midi", "MIDI, ports & routing", ""], ["curves", "Curves", "0.9"], ["settings", "Settings & network", ""], ["backup", "Profiles & backup", ""]];
 let section = "live";
 let lineInput = 0;          // input shown in Inputs (0-3 PEDAL n expression, 4-11 PEDAL tip / ring as switch, 12-13 SW 1)
 let liveType = [0, 0, 0, 0], liveSw1 = 0;
@@ -520,11 +520,13 @@ function renderClock() {
       el("div", { style: "display:flex; flex-direction:column; gap:4px" }, el("span", { class: "hint" }, "Transport"),   // 0.9.13: aligned with the fields
         el("div", { class: "row", style: "gap:10px" }, run, el("span", { id: "clockStatus", style: "font-weight:600" }, clockStatusText())))),
     el("div", { class: "row", style: "gap:12px; margin-top:10px; flex-wrap:wrap" }, el("span", { class: "hint" }, "Clock and start / stop go to:"), ...outs),
-    el("p", { class: "hint", style: "margin:8px 0 0" }, "Internal: the box is the clock (24 ticks per quarter note, always running; start / stop is the transport). ",
-      "Follow: the box measures the clock coming in on that port; that clock goes where the routing sends it, and also to the ports ticked here. ",
-      "Lines with the action \"Internal clock\" start, stop, tap the tempo or set it (internal clock only); on a pedal, \"set tempo\" sweeps between two tempos. ",
-      "\"MIDI real-time\" lines send start / stop / continue on their own, whatever the clock. Also in Menu › MIDI › Clock."));
+    el("div", { class: "row", style: "margin-top:10px" }, el("button", { class: "helpbtn", id: "btnClockHelp", onclick: () => { clockHelpOpen = !clockHelpOpen; $("clockHelp").classList.toggle("hidden", !clockHelpOpen); } }, "How does the clock work?")),
+    el("div", { class: "helpbox" + (clockHelpOpen ? "" : " hidden"), id: "clockHelp", role: "dialog", "aria-label": "How the clock works", style: "margin-top:8px" },   // 0.9.24: as the other help boxes
+      el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "How the clock works"),
+        el("button", { onclick: () => { clockHelpOpen = false; $("clockHelp").classList.add("hidden"); } }, "Close")),
+      helpText("Clock:\n- off: no clock\n- internal (the box): the box is the clock, 24 ticks per quarter note, always running; Start / Stop is the transport\n- follow a port: the box measures the clock coming in there (tempo, start / stop); that clock goes where the routing sends it, and also to the ports ticked under \"Clock and start / stop go to\"\nLines that work with the clock:\n- Internal clock: start, stop, continue, tap tempo or set the tempo (internal clock only); on a pedal, set tempo sweeps between two tempos\n- MIDI real-time: start, stop or continue on their own, whatever the clock\nAlso on the box in Menu › MIDI › Clock.")));
 }
+let clockHelpOpen = false;   // 0.9.24
 let restartWait = null;   // 0.9.21: the box restarts after a change of ports: connect again when it's back
 function waitForRestart(n) {
   status(`the box saves and restarts with ${n} ports…`); log(`ports: ${n} — the box saves and restarts; the page connects again`);
@@ -554,11 +556,11 @@ function renderMidi() {
     };
   }
   $("midiTop").style.display = "block";             // 0.9.21: channel, then ports under it
-  $("midiTop").replaceChildren(
-    el("div", { class: "row", style: "gap:12px" }, ...(pc ? [el("label", { class: "row", style: "gap:8px" }, "Global channel", control(pc, 0))] : []),
-      el("span", { class: "hint" }, "Lines on \"global\" use this channel; a line can have its own.")),
-    ...(portsSel ? [el("div", { class: "row", style: "gap:12px; margin-top:10px" }, el("label", { class: "row", style: "gap:8px" }, "Ports", portsSel),
-      el("span", { class: "hint" }, "USB ports and network sessions: 2 or 4. Changing it saves and restarts the box."))] : []));
+  const chCtl = pc ? control(pc, 0) : null;
+  for (const c of [chCtl, portsSel]) if (c) { c.style.width = "5.5em"; c.style.boxSizing = "border-box"; }   // 0.9.24: same width, lined up
+  $("midiTop").replaceChildren(el("div", { style: "display:grid; grid-template-columns:max-content max-content 1fr; gap:10px 12px; align-items:center" },
+    ...(chCtl ? [el("span", {}, "Global channel"), chCtl, el("span", { class: "hint" }, "Lines on \"global\" use this channel; a line can have its own.")] : []),
+    ...(portsSel ? [el("span", {}, "Ports"), portsSel, el("span", { class: "hint" }, "USB ports and network sessions: 2 or 4. Changing it saves and restarts the box.")] : [])));
   renderClock();
   // port names (0.8.1): one row per port, USB and network side by side (0.9.21: ports 3-4 with 4 ports)
   const pp = P(0x0500);
@@ -627,10 +629,10 @@ const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes
   movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
   stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
   stopup: "When a toe-wards movement ends:\n- the pedal rests, or\n- it turns back heel-wards (4 steps)", stopdown: "When a heel-wards movement ends:\n- the pedal rests, or\n- it turns back toe-wards (4 steps)" };
-const AC_ORDER = ["cc", "cctoggle", "ccpulse", "note", "pc", "realtime", "clock", "generator", "layer", "sendall"];   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
-const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator" };
+const AC_ORDER = ["cc", "cctoggle", "ccpulse", "note", "noteon", "noteoff", "pc", "realtime", "clock", "generator", "layer", "sendall"];   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
+const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", noteon: "Note on", noteoff: "Note off", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator" };
 const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
-  note: "Note on with velocity a; off on release (held) or after b × 10 ms.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back.", clock: "Start, stop, continue, tap tempo or set the tempo of the box's internal clock (nothing when the box follows another clock).",
+  note: "Note on with velocity a; off on release (held) or after b × 10 ms.", noteon: "Only the note on (velocity a); a Note off line ends it.", noteoff: "Only the note off for that note number.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back.", clock: "Start, stop, continue, tap tempo or set the tempo of the box's internal clock (nothing when the box follows another clock).",
   realtime: "Sends MIDI start, stop or continue on its own, where the pedals' routing goes.",
   generator: "Controls generator G1-G4: start, stop, step, reset… On a pedal: scrub (the pedal picks the point)." };
 const CC_ACTIONS = ["cc", "cctoggle", "ccpulse"];
@@ -658,6 +660,12 @@ const AC_DOC = {
   note: ["Plays a note: note number, velocity a.",
        "How long it sounds:\n- held: on / off: while the switch is down\n- one-time event: b × 10 ms (b = 0: 200 ms)\n- not for \"continuous\"",
        "Examples:\n- a kick drum: held → Note 36, velocity 100\n- a one-shot on the toe: toe down → Note 60, 110, length 30 (300 ms)"],
+  noteon: ["Sends only a note on: note number, velocity a. The note sounds until a Note off line for the same note (on the same channel) ends it.",
+       "Use it with a Note off line on another event of the same input, for a note you start and stop yourself:\n- toe down → Note on 60, then leave toe → Note off 60\n- press → Note on, release → Note off (the same as Note on \"held\")\nNot for \"continuous\".",
+       "Example:\n- a pad that holds while the pedal is at the toe: toe down → Note on 48, 90; leave toe → Note off 48"],
+  noteoff: ["Sends only a note off for the note number, on the line's channel.",
+       "Ends a note started by a Note on line (or one sent by something else). Not for \"continuous\".",
+       "Example:\n- leave toe → Note off 48"],
   pc: ["Sends a Program change with the number (0-127) on the line's channel.",
        "For presets and scenes, on a one-time event only. The display shows \"PC n\".",
        "Examples:\n- two switches for presets: press → PC 1 on one, press → PC 2 on the other\n- back to the first: double tap → PC 0"],
@@ -839,30 +847,33 @@ function renderInputs(force) {
     evSel.value = v[0];
     const aco = ns => ns.map(n => ac.indexOf(n)).filter(i => i > 0).map(i => [i, AC_LABEL[ac[i]] || ac[i]]);
     const contEv = evName === "cont", contOk = n => !contEv || AC_CONT.includes(n);   // 0.9.20: "continuous" only offers what works on it
-    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "note", "pc", "realtime"].filter(contOk))], ["Control the box", aco(["clock", "generator", "layer", "sendall"].filter(contOk))],
+    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "note", "noteon", "noteoff", "pc", "realtime"].filter(contOk))], ["Control the box", aco(["clock", "generator", "layer", "sendall"].filter(contOk))],
       ["Other", contEv ? [] : ac.map((n, i) => i).filter(i => i && !AC_ORDER.includes(ac[i])).map(i => [i, AC_LABEL[ac[i]] || ac[i]])]])); acSel.value = v[1] || 1;
     const num = (val, min = 0, max = 127, aria = "") => el("input", { type: "number", min, max, value: val, "aria-label": aria });
     const isLayer = acName === "layer", isClock = acName === "clock", isRt = acName === "realtime", isGen = acName === "generator";
-    const isNote = acName === "note", isPc = acName === "pc", isAll = acName === "sendall" || isLayer || isClock || isRt || isGen, isZone = evName === "zonein" || evName === "zoneout";
-    const cc = num(v[2], 0, 127, isNote ? "Note number" : isPc ? "Program" : "CC number"), a = num(v[3], 0, 127, isNote ? "Velocity" : "First value"),
+    const isNoteOn = acName === "noteon", isNoteOff = acName === "noteoff";   // 0.9.24
+    const isNote = acName === "note", isPc = acName === "pc" || isNoteOff, isAll = acName === "sendall" || isLayer || isClock || isRt || isGen, isZone = evName === "zonein" || evName === "zoneout";
+    const anyNote = isNote || isNoteOn || isNoteOff;
+    const cc = num(v[2], 0, 127, anyNote ? "Note number" : isPc ? "Program" : "CC number"), a = num(v[3], 0, 127, isNote || isNoteOn ? "Velocity" : "First value"),
       b = num(v[4], 0, 127, isNote ? "Length (x 10 ms)" : "Second value"), at = num(v[6], 0, 127, isZone ? "Zone from" : "At value"), hi = num(v[10] ?? 127, 0, 127, "Zone to");
     const dMs = v.length >= 13 ? ((v[11] & 0x7F) | ((v[12] & 0x7F) << 7)) * 10 : 0;
     const delay = el("input", { type: "number", min: 0, max: 5000, step: 10, value: dMs, "aria-label": "Delay (ms)", title: "delay in ms (0-5000, steps of 10)" }); delay.style.width = "3.8em";
     at.style.width = hi.style.width = "3em";
     if (isNote) { a.title = "velocity"; b.title = "length × 10 ms (0 = 200 ms); not used on held"; cc.title = "note number (60 = middle C)"; }
+    if (isNoteOn || isNoteOff) { a.title = "velocity"; cc.title = "note number (60 = middle C)"; }
     const ch = el("select", { class: "ch", "aria-label": "Channel" }, el("option", { value: 0 }, "global"), ...Array.from({ length: 16 }, (_, i) => el("option", { value: i + 1 }, i + 1))); ch.value = v[5];
     const cvSel = el("select", { class: "cv", "aria-label": "Curve" }, ...cv.map((n, i) => el("option", { value: i }, n === "steps" ? "steps…" : n))); cvSel.value = v[8] ?? 0;
     const steps = num(v[9] || 8, 2, 32, "Number of steps"); steps.title = "number of steps (2-32)"; steps.style.width = "3.6em";
     // 0.9.23: Out = the routing of "Pedals / switches", or one port only
     const OUT_L = ["u1", "u2", "n1", "n2", "tr", "u3", "u4", "n3", "n4"], outName = { u1: "USB 1", u2: "USB 2", u3: "USB 3", u4: "USB 4", n1: "Net 1", n2: "Net 2", n3: "Net 3", n4: "Net 4", tr: "TRS OUT" };
     const oo = ls => ls.filter(l => portShown(l) || OUT_L.indexOf(l) + 1 === v[7]).map(l => [OUT_L.indexOf(l) + 1, outName[l]]);
-    const outSel = el("select", { class: "ch", "aria-label": "Out" }, ...grouped([["", [[0, "routing"]]], ["USB", oo(["u1", "u2", "u3", "u4"])], ["Network", oo(["n1", "n2", "n3", "n4"])], ["", oo(["tr"])]]));
+    const outSel = el("select", { class: "ch", "aria-label": "Out" }, ...grouped([["", [[0, "routing"]]], ["USB", oo(["u1", "u2", "u3", "u4"])], ["Network", oo(["n1", "n2", "n3", "n4"])], ["TRS", oo(["tr"])]]));
     outSel.style.width = "5.9em";
     outSel.value = v[7] || 0; outSel.title = "routing = as MIDI › Routing sends the pedals; or this port only";
     const empty = !v[0];
     for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay, outSel]) f.disabled = empty;
     const heldEv = evName === "held" || evName === "onoff";
-    const two = isNote ? !heldEv : (heldEv || evName === "cont" || acName === "cctoggle" || acName === "ccpulse");
+    const two = isNoteOn ? false : isNote ? !heldEv : (heldEv || evName === "cont" || acName === "cctoggle" || acName === "ccpulse");
     const sep = isNote ? "len" : evName === "cont" ? "→" : acName === "ccpulse" ? "then" : "/";
     const save = async (fresh) => {
       const ds = Math.max(0, Math.min(500, Math.round((+delay.value || 0) / 10)));
