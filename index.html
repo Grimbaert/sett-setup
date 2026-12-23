@@ -498,6 +498,14 @@ function renderClock() {
   const ps = P(0x0700); $("clockBox").classList.toggle("hidden", !ps); if (!ps) return;
   const src = values[0x0700][0], pt = P(0x0701), po = P(0x0702);
   const srcSel = control(ps, 0, () => renderClock()); srcSel.setAttribute("aria-label", "Clock source"); srcSel.id = "selClock";
+  {   // 0.9.23: in a logical order, grouped: off, internal | follow USB 1-4 | follow network 1-4 | follow TRS
+    const opt = n => { const i = ps.labels.indexOf(n); if (i < 0 || !portShown(n.replace("follow ", ""))) return null;
+      return el("option", { value: i }, n === "off" ? "off" : n === "internal" ? "internal (the box)" : n.replace("follow usb", "USB ").replace("follow net", "network ").replace("follow trs", "TRS IN")); };
+    const grp = (label, ns) => { const o = ns.map(opt).filter(Boolean); return o.length ? (label ? el("optgroup", { label }, ...o) : o) : []; };
+    srcSel.replaceChildren(...grp("", ["off", "internal"]), grp("Follow USB", ["follow usb1", "follow usb2", "follow usb3", "follow usb4"]),
+      grp("Follow the network", ["follow net1", "follow net2", "follow net3", "follow net4"]), grp("Follow TRS", ["follow trs"]));
+    srcSel.value = src;
+  }
   const bpm = control(pt, 0); bpm.id = "inBpm"; bpm.setAttribute("aria-label", "Tempo in BPM"); bpm.style.width = "5em"; bpm.disabled = src >= 2;
   const outs = ["u1", "u2", "u3", "u4", "n1", "n2", "n3", "n4", "tr"].map(l => [l, po.labels.indexOf(l)]).filter(([l, d]) => d >= 0 && portShown(l)).map(([l, d]) => { const cb = el("input", { type: "checkbox", "aria-label": `Clock to ${CLOCK_DST[l] || l}` }); cb.checked = (values[0x0702][0] >> d) & 1;
     cb.onchange = async () => { const v = cb.checked ? values[0x0702][0] | (1 << d) : values[0x0702][0] & ~(1 << d); cb.checked = (await setValue(po, 0, v) >> d) & 1; };
@@ -513,7 +521,7 @@ function renderClock() {
         el("div", { class: "row", style: "gap:10px" }, run, el("span", { id: "clockStatus", style: "font-weight:600" }, clockStatusText())))),
     el("div", { class: "row", style: "gap:12px; margin-top:10px; flex-wrap:wrap" }, el("span", { class: "hint" }, "Clock and start / stop go to:"), ...outs),
     el("p", { class: "hint", style: "margin:8px 0 0" }, "Internal: the box is the clock (24 ticks per quarter note, always running; start / stop is the transport). ",
-      "Follow: the box measures the clock coming in on that port (the clock itself goes where the routing sends it). ",
+      "Follow: the box measures the clock coming in on that port; that clock goes where the routing sends it, and also to the ports ticked here. ",
       "Lines with the action \"Internal clock\" start, stop, tap the tempo or set it (internal clock only); on a pedal, \"set tempo\" sweeps between two tempos. ",
       "\"MIDI real-time\" lines send start / stop / continue on their own, whatever the clock. Also in Menu › MIDI › Clock."));
 }
@@ -818,8 +826,9 @@ function renderInputs(force) {
   if (extraRow >= 0 && used.includes(extraRow)) extraRow = -1;
   const rowsShown = [...used, ...(extraRow >= 0 ? [extraRow] : [])].sort((a, b) => a - b);
   const AT_EV = ["up", "down", "zonein", "zoneout"], hasDelay = nb >= 13;
+  const hasOut = hasDelay && P(0x0501) != null;   // 0.9.23: per-line output (firmware with ports)
   const needAt = !sw && rowsShown.some(k => AT_EV.includes(ev[lineAt(k)[0]]));
-  const head = el("tr", {}, ...["#", "When", "Do", "Number", "Value(s)", ...(cv.length && !sw ? ["Curve"] : []), "Channel", ...(needAt ? ["At"] : []), ...(hasDelay ? ["Delay ms"] : [])].map(h => el("th", { title: h === "Delay ms" ? "Wait this long (ms) before the line sends" : h === "Number" ? "CC number, note number or program" : "" }, h)));
+  const head = el("tr", {}, ...["#", "When", "Do", "Number", "Value(s)", ...(cv.length && !sw ? ["Curve"] : []), "Channel", ...(hasOut ? ["Out"] : []), ...(needAt ? ["At"] : []), ...(hasDelay ? ["Delay ms"] : [])].map(h => el("th", { title: h === "Delay ms" ? "Wait this long (ms) before the line sends" : h === "Number" ? "CC number, note number or program" : h === "Out" ? "Where the line sends: as the routing of the pedals, or one port only" : "" }, h)));
   const rows = [head];
   rowsShown.forEach((k, pos) => {
     const idx = lineInput * 8 + k, v = lineAt(k);
@@ -844,14 +853,20 @@ function renderInputs(force) {
     const ch = el("select", { class: "ch", "aria-label": "Channel" }, el("option", { value: 0 }, "global"), ...Array.from({ length: 16 }, (_, i) => el("option", { value: i + 1 }, i + 1))); ch.value = v[5];
     const cvSel = el("select", { class: "cv", "aria-label": "Curve" }, ...cv.map((n, i) => el("option", { value: i }, n === "steps" ? "steps…" : n))); cvSel.value = v[8] ?? 0;
     const steps = num(v[9] || 8, 2, 32, "Number of steps"); steps.title = "number of steps (2-32)"; steps.style.width = "3.6em";
+    // 0.9.23: Out = the routing of "Pedals / switches", or one port only
+    const OUT_L = ["u1", "u2", "n1", "n2", "tr", "u3", "u4", "n3", "n4"], outName = { u1: "USB 1", u2: "USB 2", u3: "USB 3", u4: "USB 4", n1: "Net 1", n2: "Net 2", n3: "Net 3", n4: "Net 4", tr: "TRS OUT" };
+    const oo = ls => ls.filter(l => portShown(l) || OUT_L.indexOf(l) + 1 === v[7]).map(l => [OUT_L.indexOf(l) + 1, outName[l]]);
+    const outSel = el("select", { class: "ch", "aria-label": "Out" }, ...grouped([["", [[0, "routing"]]], ["USB", oo(["u1", "u2", "u3", "u4"])], ["Network", oo(["n1", "n2", "n3", "n4"])], ["", oo(["tr"])]]));
+    outSel.style.width = "5.9em";
+    outSel.value = v[7] || 0; outSel.title = "routing = as MIDI › Routing sends the pedals; or this port only";
     const empty = !v[0];
-    for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay]) f.disabled = empty;
+    for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay, outSel]) f.disabled = empty;
     const heldEv = evName === "held" || evName === "onoff";
     const two = isNote ? !heldEv : (heldEv || evName === "cont" || acName === "cctoggle" || acName === "ccpulse");
     const sep = isNote ? "len" : evName === "cont" ? "→" : acName === "ccpulse" ? "then" : "/";
     const save = async (fresh) => {
       const ds = Math.max(0, Math.min(500, Math.round((+delay.value || 0) / 10)));
-      let nv = [+evSel.value, +acSel.value || 1, +cc.value | 0, +a.value | 0, +b.value | 0, +ch.value, +at.value | 0, 0, +cvSel.value | 0, +steps.value | 0, +hi.value | 0, ds & 0x7F, ds >> 7];
+      let nv = [+evSel.value, +acSel.value || 1, +cc.value | 0, +a.value | 0, +b.value | 0, +ch.value, +at.value | 0, +outSel.value | 0, +cvSel.value | 0, +steps.value | 0, +hi.value | 0, ds & 0x7F, ds >> 7];
       if (fresh && nv[0] && !v[0]) {            // a new line: sensible values to start from
         const name = ev[nv[0]], z = name === "zonein" || name === "zoneout";
         nv = [nv[0], 1, (sw ? (lineInput < 12 ? 38 + lineInput : 28 + lineInput) : 21 + lineInput), name === "cont" ? 0 : 127, name === "cont" ? 127 : 0, 0, z ? 40 : 64, 0, 0, 8, z ? 90 : 127, 0, 0];
@@ -877,7 +892,7 @@ function renderInputs(force) {
       if (usedLine(now) && (!usedLine(was) || was[2] !== now[2] || effCh(was) !== effCh(now))) askCc(ccClashes(inp, [k]), () => restoreLines(inp, prev));
     };
     evSel.onchange = () => save(true);
-    for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay]) f.onchange = () => save(false);
+    for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay, outSel]) f.onchange = () => save(false);
     const cmo = qs => qs.filter(q => evName !== "cont" || q === 5).map(q => [q, CLOCK_MODE[q]]);
     const cmode = el("select", { class: "ac", "aria-label": "Clock mode" }, ...grouped([["Transport", cmo([0, 2, 1, 3])], ["Tempo", cmo([4, 5])]])); cmode.value = Math.min(v[2], 5); cmode.disabled = empty;
     cmode.onchange = () => { cc.value = cmode.value; save(false); };
@@ -906,6 +921,7 @@ function renderInputs(force) {
     const tds = [el("td", { class: "hint" }, String(pos + 1)), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), ccTd, vals];
     if (cv.length && !sw) tds.push(el("td", { style: "white-space:nowrap" }, ...(evName === "cont" ? [cvSel, ...(cv[v[8]] === "steps" ? [" ", steps] : [])] : [])));
     tds.push(el("td", {}, isAll ? "" : ch));
+    if (hasOut) tds.push(el("td", {}, isAll && !isRt ? "" : outSel));
     if (needAt) tds.push(el("td", { style: "white-space:nowrap" }, ...(isZone ? [at, " ", el("span", { class: "hint" }, "–"), " ", hi] : (evName === "up" || evName === "down") ? [at] : [])));
     if (hasDelay) tds.push(el("td", {}, delay));
     rows.push(el("tr", { "data-line": k }, ...tds));
@@ -928,6 +944,7 @@ function renderInputs(force) {
     el("div", { class: "hrow" }, el("b", {}, "Number"), helpText("The CC number, note number or program, 0-127. Each input starts with its own CC:\n- PEDAL 1-4: 21-24\n- switches: 40-49\n- templates' extra lines: 102-119")),
     el("div", { class: "hrow" }, el("b", {}, "Delay"), el("span", {}, "Waits this long before the line sends (0-5000 ms, steps of 10). For a held line both the on and the off wait. Lines on the same event can be spread out in time this way.")),
     el("div", { class: "hrow" }, el("b", {}, "Channel"), helpText("- global: the channel set in MIDI (and Menu › MIDI on the box)\n- 1-16: for this line only")),
+    ...(hasOut ? [el("div", { class: "hrow" }, el("b", {}, "Out"), helpText("Where the line's messages go:\n- routing: where MIDI › Routing sends the pedals and switches\n- one port (USB 1-4, Net 1-4, TRS OUT): only there, whatever the routing\nGenerators, layers, the internal clock and send all states have no Out of their own: generators follow the routing, send all states uses each line's Out."))] : []),
     el("div", { class: "hrow" }, el("b", {}, "More actions"), helpText("Coming later:\n- keystrokes\n- SysEx\n- transport (MMC)")));
 }
 $("btnHelp").onclick = () => { $("evHelp").classList.toggle("hidden"); $("acHelp").classList.add("hidden"); };
