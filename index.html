@@ -100,7 +100,7 @@
   .helpbox .hrow { display:grid; grid-template-columns: minmax(150px, 220px) 1fr; gap:10px; padding:4px 0; border-top:1px solid color-mix(in srgb, var(--acc) 20%, transparent); font-size:13px; }
   #lines input[type=number] { width:3.4em; padding-left:4px; padding-right:2px; }
   #lines select.ev { width:9.6em; } #lines select.ac { width:7em; } #lines select { padding-left:4px; padding-right:2px; } #lines select.cv { width:6.6em; } #lines select.ch { width:4.8em; }
-  #lines td, #lines th { padding-left:2px; padding-right:2px; } #lines { font-size:13px; }
+  #lines td, #lines th { padding-left:2px; padding-right:6px; } #lines { font-size:13px; width:auto; }   /* 0.9.30: columns hug their content (no spreading) */
   .linesWrap { overflow-x:auto; }
   .soonbox { color:var(--mute); }
   .soonbox .card { opacity:.75; }
@@ -218,7 +218,8 @@
 
     <section data-sec="settings" style="background:transparent; border:0; padding:0">
       <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:16px">
-        <section><h2>Display</h2><div id="setDisplay"></div></section>
+        <section><div class="row" style="justify-content:space-between; align-items:center"><h2>Display</h2><button class="helpbtn" id="btnDispHelp">What do these settings do?</button></div><div id="setDisplay"></div>
+          <div class="helpbox hidden" id="dispHelp" role="dialog" aria-label="What the display settings do" style="margin:8px 0"></div></section>
         <section><h2>Box</h2><div id="setBox"></div><div class="hint" id="info" style="margin-top:6px"></div></section>
         <section><h2>Network</h2><div id="setNet"></div><div class="hint" style="margin-top:6px">The network needs USB power "auto" or "full". Session names: MIDI › Port names.</div></section>
         <section id="otherBox" class="hidden"><h2>More settings</h2><p class="hint">Settings this page doesn't know yet (newer firmware), as the box describes them.</p><div id="other"></div></section>
@@ -470,7 +471,7 @@ function render() {
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
   const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
     0x0108, 0x0109, 0x010A, 0x010B, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814]);   // 0.9.16: generators (own section)
-  const LABEL = { 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages (letter + name on a change)", 0x0016: "Clock messages (start, stop, tempo)", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
+  const LABEL = { 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages", 0x0016: "Clock messages", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
   for (const p of params) {
     if (known.has(p.id)) continue;
@@ -480,6 +481,11 @@ function render() {
     else for (let i = 0; i < p.count; i++) to.push(field(`${lab} ${p.idx[i] || i + 1}`, control(p, i)));
   }
   box.sort((a, b) => (a.textContent.startsWith("USB") ? -1 : 0) - (b.textContent.startsWith("USB") ? -1 : 0));
+  // 0.9.30: the display settings explained in one help box (long labels made the card messy)
+  $("dispHelp").replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What the display settings do"),
+      el("button", { onclick: () => $("dispHelp").classList.add("hidden") }, "Close")),
+    helpText("The box's screen and buttons. Settings:\n- Flip display: for a box standing upside down; the screen turns and UP / DOWN swap\n- Stage view: a big screen for a moment when you play: off, clear (the value or ON / OFF big) or detailed (also what was sent)\n- Screen off after: the screen goes dark after this time without buttons; a button wakes it\n- Brightness: low, medium or high\n- Layer messages: the layer letter and name on a change: off, screen on (only while the screen is lit) or always (also on a dark screen, for a moment, then dark again)\n- Clock messages: start, stop and the tempo, with the same three choices\n- Start page: the page the box shows after power-up: main or performance\nThe screen is never woken by a message; changing layers or the clock works either way."));
+  $("btnDispHelp").onclick = () => $("dispHelp").classList.toggle("hidden");
   $("setDisplay").replaceChildren(...disp); $("setBox").replaceChildren(...box); $("setNet").replaceChildren(...net);
   $("other").replaceChildren(...oth); $("otherBox").classList.toggle("hidden", !oth.length);
   // live
