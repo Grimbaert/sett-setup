@@ -103,6 +103,12 @@
   #lines td, #lines th { padding-left:2px; padding-right:6px; } #lines { font-size:13px; width:auto; }   /* 0.9.30: columns hug their content (no spreading) */
   .linesWrap { overflow-x:auto; }
   .soonbox { color:var(--mute); }
+  .cvwrap { display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start; }
+  .cvsvg { background:var(--card); border:1px solid var(--line); border-radius:8px; touch-action:none; user-select:none; max-width:100%; }
+  .cvsvg .pt { cursor:ns-resize; } .cvsvg .pt:hover, .cvsvg .pt.drag { fill:var(--acc); }
+  .cvside { display:flex; flex-direction:column; gap:10px; min-width:240px; flex:1 1 240px; }
+  .cvtab { display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 10px; } .cvtab svg { display:block; }
+  .keymods { display:inline-flex; gap:2px; } .keymods button { padding:2px 6px; font-size:12px; min-width:0; } .keymods button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
   .soonbox .card { opacity:.75; }
   table.routes { margin-bottom: 14px; width: 100%; table-layout: fixed; }   /* 0.9.21: a grid per group of sources, columns lined up */
   table.routes tr > :first-child { width: 30%; }
@@ -211,9 +217,12 @@
       </div>
     </section>
 
-    <section data-sec="curves" class="soonbox">
-      <h2>Curves <span class="tag t-09">0.9</span></h2>
-      <p class="lead">The fixed curves and "steps" are set per line in Inputs now. Curves drawn by hand (5–8 points, dead zones, log-taper volume) come later: <a href="https://grimbaert.github.io/sett-setup/demo/">see them in the demo</a>.</p>
+    <section data-sec="curves">
+      <div class="row" style="justify-content:space-between; align-items:center"><h2>Curves</h2><button class="helpbtn hidden" id="btnCurveHelp">How do I draw a curve?</button></div>
+      <p class="lead">Your own curves, drawn by hand: how a pedal line turns the pedal's travel into the value it sends. Pick one for a line in Inputs › Curve, next to the built-in ones. The same curves in every layer.</p>
+      <p class="hint hidden" id="curvesSoon">This box's firmware has no curves of your own yet (0.9.31 or newer): the fixed curves and "steps" are set per line in Inputs. <a href="https://grimbaert.github.io/sett-setup/demo/">See them in the demo</a>.</p>
+      <div class="helpbox hidden" id="curveHelp" role="dialog" aria-label="How to draw a curve"></div>
+      <div id="curvesUi"></div>
     </section>
 
     <section data-sec="settings" style="background:transparent; border:0; padding:0">
@@ -445,10 +454,11 @@ function show(sec) {
   section = sec;
   for (const s of document.querySelectorAll("main > section[data-sec]")) s.classList.toggle("hidden", s.dataset.sec !== sec);
   if (sec === "gens" && typeof values !== "undefined" && values[0x0800]) renderGens();   // 0.9.15: "used by" follows the lines
+  if (sec === "curves" && typeof values !== "undefined" && values[0x0900]) renderCurves();   // 0.9.31
   renderNav();
 }
 function renderNav() {
-  const NV = NAV.map(([id, label, tag]) => [id, label, (id === "layers" && P(0x0600)) || (id === "gens" && P(0x0800)) ? "" : tag]);
+  const NV = NAV.map(([id, label, tag]) => [id, label, (id === "layers" && P(0x0600)) || (id === "gens" && P(0x0800)) || (id === "curves" && P(0x0900)) ? "" : tag]);
   $("nav").replaceChildren(...NV.map(([id, label, tag]) => el("button", { class: (id === section ? "sel " : "") + (tag ? "soon" : ""), "data-sec": id, onclick: () => show(id) },
     el("span", {}, label), el("span", { class: "tag " + (tag === "0.9" ? "t-09" : tag ? "t-later" : "") }, tag))),
     el("div", { class: "legend" }, el("div", { style: "font-weight:600; color:var(--ink); margin-bottom:4px" }, "Greyed"),
@@ -465,16 +475,23 @@ const PORT34 = new Set(["u3", "u4", "n3", "n4", "usb3", "usb4", "net3", "net4"])
 const portShown = name => nPorts() === 4 || !PORT34.has(name);
 function render() {
   renderNav();
-  renderLayerPick(); renderLayers(); renderGens();
+  renderLayerPick(); renderLayers(); renderGens(); renderCurves();
   renderInputs();
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
   const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
-    0x0108, 0x0109, 0x010A, 0x010B, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814]);   // 0.9.16: generators (own section)
+    0x0108, 0x0109, 0x010A, 0x010B, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814, 0x0900, 0x0901, 0x0902, 0x0903, 0x0904, 0x0905, 0x0906, 0x0907, 0x0910, 0x0911]);   // 0.9.31: curves (own section)   // 0.9.16: generators (own section)
   const LABEL = { 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages", 0x0016: "Clock messages", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
   for (const p of params) {
     if (known.has(p.id)) continue;
+    if (p.id === 0x0020) {                        // 0.9.31 USB keyboard: the box saves and restarts
+      const ks = el("select", { id: "selKeyboard", "aria-label": "USB keyboard" }, el("option", { value: 1 }, "on"), el("option", { value: 0 }, "off")); ks.value = values[0x0020][0];
+      ks.onchange = async () => { const want = +ks.value;
+        if (!confirm(`The box saves all settings and restarts ${want ? "with" : "without"} the USB keyboard (lines with the action "Key" ${want ? "type again" : "then do nothing"}). Go on?`)) { ks.value = values[0x0020][0]; return; }
+        const now = await setValue(p, 0, want); ks.value = now; if (now === want) { setUnsaved(false); waitForRestart(nPorts(), want ? "with the keyboard" : "without the keyboard"); } };
+      box.push(field("USB keyboard (Key lines)", ks)); continue;
+    }
     const to = p.id >= 0x0010 && p.id < 0x0020 ? disp : (p.id < 0x0010 || p.id === 0x0402 || p.id === 0x0404) ? box : p.id >= 0x1100 && p.id < 0x1200 ? net : oth;
     const lab = LABEL[p.id] || cap(p.help);
     if (p.count === 1) to.push(field(lab, control(p, 0)));
@@ -549,8 +566,9 @@ function renderClock() {
 let clockHelpOpen = false;   // 0.9.24
 let pickupHelpOpen = false;  // 0.9.25
 let restartWait = null;   // 0.9.21: the box restarts after a change of ports: connect again when it's back
-function waitForRestart(n) {
-  status(`the box saves and restarts with ${n} ports…`); log(`ports: ${n} — the box saves and restarts; the page connects again`);
+function waitForRestart(n, what) {
+  const msg = what || `with ${n} ports`;
+  status(`the box saves and restarts ${msg}…`); log(`${what ? "keyboard" : "ports: " + n} — the box saves and restarts; the page connects again`);
   const t0 = Date.now(); clearInterval(renewTimer); clearInterval(restartWait);
   restartWait = setInterval(async () => {
     if (Date.now() - t0 < 2500 || restartWait === "busy") return;
@@ -654,11 +672,13 @@ const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes
   movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
   stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
   stopup: "When a toe-wards movement ends:\n- the pedal rests, or\n- it turns back heel-wards (4 steps)", stopdown: "When a heel-wards movement ends:\n- the pedal rests, or\n- it turns back toe-wards (4 steps)" };
-const AC_ORDER = ["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "panic", "clock", "generator", "layer", "sendall"];   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
-const AC_LABEL = { "-": "—", cc14: "CC 14-bit", nrpn: "NRPN", pitchbend: "Pitch bend", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", noteon: "Note on", noteoff: "Note off", panic: "MIDI panic", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator" };
+const AC_ORDER = ["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "mmc", "songpos", "songsel", "panic", "key", "clock", "generator", "layer", "sendall"];   // 0.9.31: + transport, key   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
+const AC_LABEL = { "-": "—", cc14: "CC 14-bit", nrpn: "NRPN", pitchbend: "Pitch bend", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", noteon: "Note on", noteoff: "Note off", panic: "MIDI panic", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator", key: "Key (keyboard)", mmc: "MMC (transport)", songpos: "Song position", songsel: "Song select" };
 const AC_HELP = { cc14: "A CC at 14 bits (CC n + CC n+32): a (held: a, then b; continuous: a → b) in fine steps.", nrpn: "An NRPN parameter (0-16383) at 14 bits: a (held: a, then b; continuous: a → b).", pitchbend: "Pitch bend: up, down or both ways, depth a (127 = full bend).", cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
   note: "Note on with velocity a; off on release (held) or after b × 10 ms.", noteon: "Only the note on (velocity a); a Note off line ends it.", noteoff: "Only the note off for that note number.", panic: "All notes off, all sound off and sustain off on every port and channel.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back.", clock: "Start, stop, continue, tap tempo or set the tempo of the box's internal clock (nothing when the box follows another clock).",
   realtime: "Sends MIDI start, stop or continue on its own, where the pedals' routing goes.",
+  key: "Types a key on the computer, with Ctrl / Shift / Alt / Cmd if you like (held: the key stays down).", mmc: "MIDI Machine Control: play, stop, record, rewind… for recorders and DAWs that listen to MMC.",
+  songpos: "Song position: jumps to a bar (0 or 1 = the start).", songsel: "Song select: picks a song (0-127) on a sequencer or drum machine.",
   generator: "Controls generator G1-G4: start, stop, step, reset… On a pedal: scrub (the pedal picks the point)." };
 const CC_ACTIONS = ["cc", "cctoggle", "ccpulse"];
 const AC_CONT = ["cc", "cc14", "nrpn", "pitchbend", "clock", "generator"];   // 0.9.27: + 14-bit   // 0.9.20: what a "continuous" line can do (CC follows the pedal, set tempo, scrub)
@@ -718,6 +738,18 @@ const AC_DOC = {
   realtime: ["Sends a MIDI real-time message on its own.",
        "Choices:\n- start\n- stop\n- continue\n- start / stop: each press the other one\nIt goes where the pedals' routing sends pedal messages, whatever the clock setting: for gear or software that listens to start / stop, also while the box follows another clock.",
        "Example:\n- SW1 ring: press → MIDI real-time start / stop"],
+  key: ["Types a key on the computer: the box is also a USB keyboard (no driver needed). Pick the key and any of Ctrl, Shift, Alt (Option on a Mac) and Cmd (the Windows key on a PC).",
+       "What it does per event:\n- one-time event (press, tap release, long press …): taps the key once\n- held: on / off: the key stays down while the switch is down, so the computer repeats it like a held key\nThe key goes over USB only, not to the MIDI ports or the network. The keyboard can be switched off in Settings › Box (the box then shows up as MIDI only). A Mac may ask once to identify the keyboard: close that window. Not for \"continuous\".",
+       "Examples:\n- page turner: press → Right on one switch, press → Left on the other\n- record in a DAW: press → R; undo: long press → Cmd + Z\n- a free key for any app: press → F13"],
+  mmc: ["Sends an MMC command (MIDI Machine Control, a short SysEx) to all devices: for recorders and DAWs that listen to MMC.",
+       "Choices:\n- play\n- stop\n- play / stop: each press the other one\n- pause\n- record (punch in)\n- record off (punch out)\n- rewind\n- fast forward\nIt goes where the pedals' routing sends pedal messages (or the line's own out). In the DAW, switch on MMC input for the box's port. Not for \"continuous\".",
+       "Example:\n- SW1 tip: press → MMC play / stop; SW1 ring: press → MMC record"],
+  songpos: ["Sends a song position: the sequencer or DAW jumps to that bar.",
+       "Bar 0 or 1 is the start; bars count in 4/4 (16 sixteenths). Up to bar 1024. Many DAWs only follow it when they are set to receive MIDI song position (often together with MIDI clock). Not for \"continuous\".",
+       "Examples:\n- back to the start: long press → Song position bar 1\n- to the chorus: press → Song position bar 33"],
+  songsel: ["Sends a song select: the sequencer or drum machine picks song 0-127.",
+       "For hardware sequencers and drum machines that store songs; most DAWs ignore it. Not for \"continuous\".",
+       "Example:\n- next song in a set: press → Song select 2"],
   generator: ["Controls one of the four generators (section Generators). The generator itself decides what it sends.",
        "On a switch (one-time events), running it:\n- start: runs on from where it is\n- restart: from the start point and run (also when it runs)\n- start / stop: each time the other one\n- restart / stop: stopped → from the start point and run; running → stop\n- stop\nStepping:\n- step / step back: one step\n- reset to start: back to the start point\n- reverse: runs or steps the other way\nFreezing:\n- hold (sample & hold): each time on / off; what it sends freezes, the generator goes on and jumps on when hold ends\nOn \"held: on / off\" (and every choice above, on the press):\n- runs while held\n- pause while held: the generator stands still, then continues from the same point\n- hold while held\nOn a pedal (continuous):\n- scrub: the pedal picks the point on the wave, in the list or in the range; ×1-×8: how many cycles one heel-to-toe sweep runs through",
        "Examples:\n- SW1 tip: tap release → G1 start / stop; long press → G1 reset\n- P1: continuous → G2 scrub ×2"] };
@@ -725,6 +757,21 @@ const GEN_MODE = ["start", "stop", "start / stop", "runs while held", "step", "s
 const GEN_HELD_ONLY = [3, 10];   // offered on "held: on / off" only (hold shows as "hold while held" there)
 const CLOCK_MODE = ["start", "stop", "start / stop", "continue", "tap tempo", "set tempo"];
 const RT_MODE = ["start", "stop", "continue", "start / stop"];
+const MMC_MODE = ["play", "stop", "play / stop", "pause", "record", "record off", "rewind", "fast forward"];   // 0.9.31 (line num)
+// 0.9.31 HID key codes for the "key" action (as the firmware's key_name)
+const KEY_GROUPS = (() => {
+  const L = [...Array(26)].map((_, i) => [4 + i, String.fromCharCode(65 + i)]), D = [...Array(10)].map((_, i) => [i === 9 ? 0x27 : 0x1E + i, String(i === 9 ? 0 : i + 1)]);
+  const F = [...[...Array(12)].map((_, i) => [0x3A + i, `F${i + 1}`]), ...[...Array(12)].map((_, i) => [0x68 + i, `F${i + 13}`])];
+  return [["Letters", L], ["Numbers", D], ["Function keys", F],
+    ["Arrows and moving", [[0x52, "Up"], [0x51, "Down"], [0x50, "Left"], [0x4F, "Right"], [0x4B, "Page up"], [0x4E, "Page down"], [0x4A, "Home"], [0x4D, "End"]]],
+    ["Editing", [[0x2C, "Space"], [0x28, "Enter"], [0x2B, "Tab"], [0x29, "Esc"], [0x2A, "Backspace"], [0x4C, "Delete"], [0x49, "Insert"]]],
+    ["Signs", [[0x2D, "-"], [0x2E, "="], [0x2F, "["], [0x30, "]"], [0x31, "\\"], [0x33, ";"], [0x34, "'"], [0x35, "`"], [0x36, ","], [0x37, "."], [0x38, "/"]]],
+    ["Number pad", [...[...Array(9)].map((_, i) => [0x59 + i, `pad ${i + 1}`]), [0x62, "pad 0"], [0x63, "pad ."], [0x58, "pad Enter"], [0x57, "pad +"], [0x56, "pad -"], [0x55, "pad *"], [0x54, "pad /"]]],
+    ["Other", [[0x46, "Print screen"], [0x47, "Scroll lock"], [0x48, "Pause"], [0x39, "Caps lock"], [0x53, "Num lock"], [0, "(modifiers only)"]]]];
+})();
+const KEY_NAME = Object.fromEntries(KEY_GROUPS.flatMap(([, ks]) => ks));
+const KEY_MODS = ["Ctrl", "Shift", "Alt", "Cmd"];
+const keyLabel = (code, mods) => [...KEY_MODS.filter((_, b) => (mods >> b) & 1), ...(code ? [KEY_NAME[code] || `key ${code}`] : [])].join(" + ") || "—";
 const LAYER_TARGET = ["A", "B", "C", "D", "E", "F", "G", "H", "next", "previous", "back"];
 const SW_EVENTS = ["held", "onoff", "press", "release", "tap", "dtap", "long", "longrel"],
   PEDAL_EVENTS = ["cont", "toe", "leavetoe", "heel", "leaveheel", "up", "down", "zonein", "zoneout", "moveup", "movedown", "stop", "stopup", "stopdown"];
@@ -928,15 +975,16 @@ function renderInputs(force) {
     evSel.value = v[0];
     const aco = ns => ns.map(n => ac.indexOf(n)).filter(i => i > 0).map(i => [i, AC_LABEL[ac[i]] || ac[i]]);
     const contEv = evName === "cont", contOk = n => !contEv || AC_CONT.includes(n);   // 0.9.20: "continuous" only offers what works on it
-    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "panic"].filter(contOk))], ["Control the box", aco(["clock", "generator", "layer", "sendall"].filter(contOk))],
+    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "mmc", "songpos", "songsel", "panic"].filter(contOk))], ["Type on the computer", aco(["key"].filter(contOk))], ["Control the box", aco(["clock", "generator", "layer", "sendall"].filter(contOk))],
       ["Other", contEv ? [] : ac.map((n, i) => i).filter(i => i && !AC_ORDER.includes(ac[i])).map(i => [i, AC_LABEL[ac[i]] || ac[i]])]])); acSel.value = v[1] || 1;
     const num = (val, min = 0, max = 127, aria = "") => el("input", { type: "number", min, max, value: val, "aria-label": aria });
     const isLayer = acName === "layer", isClock = acName === "clock", isRt = acName === "realtime", isGen = acName === "generator";
     const isNoteOn = acName === "noteon", isNoteOff = acName === "noteoff";   // 0.9.24
-    const isNote = acName === "note", isPc = acName === "pc" || isNoteOff, isAll = acName === "sendall" || acName === "panic" || isLayer || isClock || isRt || isGen, isZone = evName === "zonein" || evName === "zoneout";
+    const isKey = acName === "key", isMmc = acName === "mmc", isSpos = acName === "songpos", isSsel = acName === "songsel";   // 0.9.31
+    const isNote = acName === "note", isPc = acName === "pc" || isNoteOff || isSsel, isAll = acName === "sendall" || acName === "panic" || isLayer || isClock || isRt || isGen || isKey || isMmc || isSpos, isZone = evName === "zonein" || evName === "zoneout";
     const anyNote = isNote || isNoteOn || isNoteOff;
     const isPb = acName === "pitchbend", isCc14 = acName === "cc14", isNrpn = acName === "nrpn";   // 0.9.27
-    const cc = num(v[2], 0, isCc14 ? 31 : 127, anyNote ? "Note number" : isPc ? "Program" : isCc14 ? "CC number (0-31)" : "CC number"), a = num(v[3], 0, 127, isNote || isNoteOn ? "Velocity" : isPb ? "Depth" : "First value"),
+    const cc = num(v[2], 0, isCc14 ? 31 : 127, anyNote ? "Note number" : isSsel ? "Song" : isPc ? "Program" : isCc14 ? "CC number (0-31)" : "CC number"), a = num(v[3], 0, 127, isNote || isNoteOn ? "Velocity" : isPb ? "Depth" : "First value"),
       b = num(v[4], 0, 127, isNote ? "Length (x 10 ms)" : "Second value"), at = num(v[6], 0, 127, isZone ? "Zone from" : "At value"), hi = num(v[10] ?? 127, 0, 127, "Zone to");
     const dMs = v.length >= 13 ? ((v[11] & 0x7F) | ((v[12] & (hasGlide ? 0x03 : 0x7F)) << 7)) * 10 : 0;
     const gIdx = hasGlide ? (v[12] >> 2) & 15 : 0, gSmooth = hasGlide ? (v[12] >> 6) & 1 : 0;   // 0.9.28 glide
@@ -950,7 +998,9 @@ function renderInputs(force) {
     if (isCc14) cc.title = "CC 0-31: the coarse part; CC +32 carries the fine part";
     if (isPb) a.title = "depth (127 = the full bend range set in the synth)";
     const ch = el("select", { class: "ch", "aria-label": "Channel" }, el("option", { value: 0 }, "global"), ...Array.from({ length: 16 }, (_, i) => el("option", { value: i + 1 }, i + 1))); ch.value = v[5];
-    const cvSel = el("select", { class: "cv", "aria-label": "Curve" }, ...cv.map((n, i) => el("option", { value: i }, n === "steps" ? "steps…" : n))); cvSel.value = v[8] ?? 0;
+    const cvo = idxs => idxs.map(i => [i, /^c\d$/.test(cv[i]) ? curveLabel(+cv[i].slice(1) - 1) : cv[i] === "steps" ? "steps…" : cv[i]]);   // 0.9.31: C1-C4 with their names
+    const cvAll = cv.map((_, i) => i), cvOwn = cvAll.filter(i => /^c\d$/.test(cv[i]));
+    const cvSel = el("select", { class: "cv", "aria-label": "Curve" }, ...(cvOwn.length ? grouped([["Built in", cvo(cvAll.filter(i => !cvOwn.includes(i)))], ["Your curves (section Curves)", cvo(cvOwn)]]) : cvo(cvAll).map(([i, t]) => el("option", { value: i }, t)))); cvSel.value = v[8] ?? 0;
     const steps = num(v[9] || 8, 2, 32, "Number of steps"); steps.title = "number of steps (2-32)"; steps.style.width = "3.6em";
     // 0.9.23: Out = the routing of "Pedals / switches", or one port only
     const OUT_L = ["u1", "u2", "n1", "n2", "tr", "u3", "u4", "n3", "n4"], outName = { u1: "USB 1", u2: "USB 2", u3: "USB 3", u4: "USB 4", n1: "Net 1", n2: "Net 2", n3: "Net 3", n4: "Net 4", tr: "TRS OUT" };
@@ -983,6 +1033,10 @@ function renderInputs(force) {
       if (ac[nv[1]] === "cc14" && nv[2] > 31) nv[2] = 1;
       if (ac[nv[1]] === "nrpn" && acName !== "nrpn") nv[6] = 0;
       if (ac[nv[1]] === "realtime" && acName !== "realtime") nv[2] = 3;   // a new real-time line: start / stop
+      if (ac[nv[1]] === "key" && acName !== "key") { nv[2] = 0x4F; nv[3] = 0; nv[4] = 0; }   // 0.9.31: a new key line: Right (page turner)
+      if (ac[nv[1]] === "mmc" && acName !== "mmc") nv[2] = 2;            // play / stop
+      if (ac[nv[1]] === "songpos" && acName !== "songpos") { nv[2] = 0; nv[3] = 1; nv[6] = 0; }   // bar 1 (the start)
+      if (ac[nv[1]] === "songsel" && acName !== "songsel") nv[2] = 0;
       if (ac[nv[1]] === "generator" && (acName !== "generator" || fresh)) { nv[2] = acName === "generator" ? Math.min(nv[2], 3) : 0; nv[3] = ev[nv[0]] === "cont" ? 9 : (ev[nv[0]] === "held" || ev[nv[0]] === "onoff") ? 3 : 2; nv[4] = nv[3] === 9 ? 1 : 0; }   // 0.9.15: G1, start / stop (pedal: scrub)
       if (ac[nv[1]] === "clock" && acName !== "clock") {  // a new "MIDI clock" line: start / stop (continuous: set tempo 60 -> 180)
         if (ev[nv[0]] === "cont") { nv[2] = 5; nv[3] = 60; nv[6] = 0; nv[4] = 180 & 127; nv[10] = 180 >> 7; } else nv[2] = 2;
@@ -1012,6 +1066,18 @@ function renderInputs(force) {
     tgt.onchange = () => { cc.value = tgt.value; save(false); };
     const rmode = el("select", { class: "ac", "aria-label": "Real-time message" }, ...[0, 3, 1, 2].map(q => el("option", { value: q }, RT_MODE[q]))); rmode.value = Math.min(v[2], 3); rmode.disabled = empty;
     rmode.onchange = () => { cc.value = rmode.value; save(false); };
+    // 0.9.31: key (code + modifier buttons), MMC command, song position bar
+    const ksel = el("select", { class: "ac", "aria-label": "Key" }, ...grouped(KEY_GROUPS.map(([g, ks]) => [g, ks.map(([c, t]) => [c, t])]))); ksel.value = isKey ? v[2] : 0x4F; ksel.disabled = empty; ksel.style.width = "8.5em";
+    ksel.onchange = () => { cc.value = ksel.value; save(false); };
+    const kmods = el("span", { class: "keymods", role: "group", "aria-label": "Modifier keys" }, ...KEY_MODS.map((m, bit) => { const on = (v[3] >> bit) & 1; const bb = el("button", { class: on ? "on" : "", "aria-pressed": on ? "true" : "false", "data-mod": bit, title: ["Control", "Shift", "Alt (Option on a Mac)", "Cmd (the Windows key on a PC)"][bit] }, m);
+      bb.disabled = empty; bb.onclick = () => { a.value = (+a.value) ^ (1 << bit); save(false); }; return bb; }));
+    const kbOff = isKey && values[0x0020] && values[0x0020][0] === 0;
+    const msel = el("select", { class: "ac", "aria-label": "MMC command" }, ...grouped([["Transport", [0, 1, 2, 3].map(q => [q, MMC_MODE[q]])], ["Record", [4, 5].map(q => [q, MMC_MODE[q]])], ["Wind", [6, 7].map(q => [q, MMC_MODE[q]])]])); msel.value = Math.min(v[2], 7); msel.disabled = empty;
+    msel.onchange = () => { cc.value = msel.value; save(false); };
+    const bar = num((v[3] & 127) | ((v[6] & 127) << 7), 0, 1024, "Bar"); bar.style.width = "4.4em"; bar.disabled = empty; bar.title = "bar to jump to (0 or 1 = the start), 4/4";
+    bar.onchange = () => { const x = Math.max(0, Math.min(1024, +bar.value | 0)); a.value = x & 127; at.value = x >> 7; save(false); };
+    if (isKey) vals.replaceChildren(kmods, ...(kbOff ? [el("span", { class: "warn-cc", title: "The USB keyboard is off: Settings › Box" }, " ⚠ keyboard off")] : []));
+    if (isSpos) vals.replaceChildren(el("span", { class: "hint" }, "bar "), bar);
     const gsel = el("select", { class: "ac", "aria-label": "Generator" }, ...["G1", "G2", "G3", "G4"].map((t, q) => el("option", { value: q }, t))); gsel.value = Math.min(v[2], 3); gsel.disabled = empty;
     gsel.onchange = () => { cc.value = gsel.value; save(false); };
     const gmo = qs => qs.map(q => [q, GEN_MODE[q]]), RUN = [0, 12, 2, 11, 1], STEP = [4, 5, 6, 7];
@@ -1030,12 +1096,13 @@ function renderInputs(force) {
     pnum.onchange = () => { const x = Math.max(0, Math.min(16383, +pnum.value | 0)); cc.value = x & 127; at.value = x >> 7; save(false); };
     if (isPb) { b.max = 25; b.setAttribute("aria-label", "Dead zone"); b.title = "dead zone around the middle, % of the travel (0-25)"; b.style.width = "3.2em";
       vals.replaceChildren(el("span", { class: "hint" }, "depth "), a, ...(pbCont && v[2] === 2 ? [el("span", { class: "hint" }, " dead zone "), b, el("span", { class: "hint" }, "%")] : [])); }
-    const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isRt ? [rmode] : isGen ? [gsel] : isPb ? [pbsel] : isNrpn ? [pnum] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
+    const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isRt ? [rmode] : isGen ? [gsel] : isPb ? [pbsel] : isNrpn ? [pnum] : isKey ? [ksel] : isMmc ? [msel] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
     const tds = [el("td", { class: "hint" }, String(pos + 1)), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), ccTd, vals];
     if (cv.length && !sw) tds.push(el("td", { style: "white-space:nowrap" }, ...(evName === "cont" ? [cvSel, ...(cv[v[8]] === "steps" ? [" ", steps] : [])] : [])));
     if (needAt) tds.push(el("td", { style: "white-space:nowrap" }, ...(isZone ? [at, " ", el("span", { class: "hint" }, "–"), " ", hi] : (evName === "up" || evName === "down") ? [at] : [])));
     // details: channel · out · glide · delay (glide before delay, Roel 0.9.29)
-    const glides = hasGlide && GLIDE_AC.includes(acName), showCh = !isAll, showOut = hasOut && !(isAll && !isRt);
+    const sysMsg = isMmc || isSpos || isSsel;   // 0.9.31: system messages have no channel; a key goes to the USB keyboard only
+    const glides = hasGlide && GLIDE_AC.includes(acName), showCh = !isAll && !sysMsg, showOut = hasOut && !isKey && (!isAll || isRt || isMmc || isSpos);
     const dk = `${lineInput}:${k}`, open = linesOpen.has(dk);
     const fmtMs = m => m >= 1000 ? `${m / 1000} s` : `${m} ms`;
     const sum = [...(showCh ? [+v[5] ? `ch ${v[5]}` : "global"] : []), ...(showOut ? [+v[7] ? outSel.options[outSel.selectedIndex].text : "routing"] : []),
@@ -1123,6 +1190,92 @@ function renderLayerPick() {
 }
 // ---------- 0.9.15 generators ----------
 let genSel = 0, genRun = 0;
+// ---- 0.9.31 custom curves C1-C4 (as many as the box describes: params 0x0900...) ----
+let curveSel = 0, curveHelpOpen = false; const curveUndo = {};
+const nCurves = () => params.filter(p => p.id >= 0x0900 && p.id < 0x0908).length;
+const curvePts = k => (values[0x0900 + k] || []).map(x => x | 0);
+function curveLabel(k) { const n = values[0x0911] && values[0x0911][k]; return `C${k + 1}` + (n ? ` · ${n}` : ""); }
+function curveY(pts, smooth, x) {                // as the firmware's customApply (0-1 -> 0-1)
+  const f = x * 16, i = Math.min(15, Math.max(0, Math.floor(f))), t = Math.min(1, f - i), p1 = pts[i], p2 = pts[i + 1];
+  let y;
+  if (!smooth) y = p1 + (p2 - p1) * t;
+  else { const p0 = i > 0 ? pts[i - 1] : 2 * p1 - p2, p3 = i < 15 ? pts[i + 2] : 2 * p2 - p1;
+    y = 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t); }
+  return Math.max(0, Math.min(1, y / 127));
+}
+const CURVE_PRESETS = [
+  ["straight line", x => x], ["soft heel", x => x * x], ["soft toe", x => 1 - (1 - x) * (1 - x)], ["soft ends (S)", x => x * x * (3 - 2 * x)],
+  ["soft middle", x => { const m = 2 * x - 1; return 0.5 + 0.5 * Math.sign(m) * m * m; }], ["volume (log taper)", x => (Math.pow(10, 2 * x) - 1) / 99],
+  ["dead zone at the heel", x => x < 0.15 ? 0 : (x - 0.15) / 0.85], ["dead zones at both ends", x => x < 0.1 ? 0 : x > 0.9 ? 1 : (x - 0.1) / 0.8],
+  ["backwards (toe = 0)", x => 1 - x], ["4 steps", x => Math.min(3, Math.floor(x * 4)) / 3], ["up and back down", x => 1 - Math.abs(2 * x - 1)]];
+function curveMini(k, w = 44, h = 30) {
+  const ns = "http://www.w3.org/2000/svg", sv = document.createElementNS(ns, "svg"); sv.setAttribute("width", w); sv.setAttribute("height", h); sv.setAttribute("viewBox", `0 0 ${w} ${h}`); sv.setAttribute("aria-hidden", "true");
+  const pts = curvePts(k), sm = values[0x0910] ? values[0x0910][k] : 1; let d = "";
+  if (pts.length === 17) for (let q = 0; q <= 40; q++) { const x = q / 40; d += (q ? "L" : "M") + (2 + x * (w - 4)).toFixed(1) + " " + (h - 2 - curveY(pts, sm, x) * (h - 4)).toFixed(1); }
+  const pa = document.createElementNS(ns, "path"); pa.setAttribute("d", d); pa.setAttribute("fill", "none"); pa.setAttribute("stroke", "currentColor"); pa.setAttribute("stroke-width", "1.6"); sv.append(pa); return sv;
+}
+function curveUsers(k) {                          // lines in the layer shown that use C(k+1)
+  const { ev, cv } = lineLabels(), ci = cv.indexOf(`c${k + 1}`), out = [];
+  if (ci < 0 || !values[0x0400]) return out;
+  for (let i = 0; i < 14; i++) for (let q = 0; q < 8; q++) { const v = values[0x0400][i * 8 + q]; if (usedLine(v) && ev[v[0]] === "cont" && v[8] === ci) out.push(`${inputTitle(i)}, line ${linePos(i, q)}`); }
+  return out;
+}
+const CURVE_HELP = "Drag the dots up and down: 17 points, from the heel (left) to the toe (right); up = a higher value sent. You can also click anywhere in the picture, or use the arrow keys on a dot (Shift: bigger steps).\nJoin:\n- smooth: a gentle curve through the dots\n- straight: straight lines between the dots (sharp corners, exact steps and dead zones)\nButtons:\n- Start from: replaces the dots with a ready-made shape, then adjust\n- Mirror ↔: heel and toe swap (a rising curve falls)\n- Flip ↕: upside down (a rising curve falls); Mirror and Flip together turn soft heel into soft toe\n- Undo: back one step (this page only)\nA line uses the curve through its own range: the bottom of the picture sends the line's first value (a), the top its second (b). The box keeps the curves when you save (top of the page).";
+function renderCurves() {
+  const ui = $("curvesUi"), n = nCurves(), has = n > 0;
+  $("curvesSoon").classList.toggle("hidden", has); $("btnCurveHelp").classList.toggle("hidden", !has);
+  if (!has) { ui.replaceChildren(); return; }
+  if (curveSel >= n) curveSel = 0;
+  const k = curveSel, pid = 0x0900 + k, pts = curvePts(k), smooth = values[0x0910] ? values[0x0910][k] : 1;
+  $("curveHelp").replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "Drawing a curve"), el("button", { onclick: () => { curveHelpOpen = false; renderCurves(); } }, "Close")), helpText(CURVE_HELP));
+  $("curveHelp").classList.toggle("hidden", !curveHelpOpen);
+  $("btnCurveHelp").onclick = () => { curveHelpOpen = !curveHelpOpen; renderCurves(); };
+  const tabs = el("div", { id: "curveTabs", class: "row", style: "gap:8px; margin-bottom:12px" }, ...Array.from({ length: n }, (_, q) => el("button", { class: "cvtab" + (q === k ? " primary" : ""), "data-curve": q, onclick: () => { curveSel = q; renderCurves(); } }, curveMini(q), el("span", {}, curveLabel(q)))));
+  const push = () => { (curveUndo[k] = curveUndo[k] || []).push(curvePts(k)); if (curveUndo[k].length > 30) curveUndo[k].shift(); };
+  const writePts = async (np, prev) => { const p = P(pid); for (let i = 0; i < 17; i++) if (np[i] !== prev[i]) await setValue(p, i, np[i]); renderCurves(); if (section === "inputs") renderInputs(); };
+  // the picture: 17 dots, the curve through them
+  const W = 420, H = 270, L = 34, R = 12, T = 10, B = 30, gw = W - L - R, gh = H - T - B;
+  const X = i => L + gw * i / 16, Y = v => T + gh * (1 - v / 127);
+  const ns = "http://www.w3.org/2000/svg", mk = (t, a) => { const e = document.createElementNS(ns, t); for (const [q, v] of Object.entries(a)) e.setAttribute(q, v); return e; };
+  const sv = mk("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "cvsvg", id: "curveSvg", role: "img", "aria-label": `${curveLabel(k)}: 17 points from heel to toe` });
+  for (let g = 0; g <= 4; g++) { sv.append(mk("line", { x1: L, x2: W - R, y1: T + gh * g / 4, y2: T + gh * g / 4, stroke: "var(--line2)" })); sv.append(mk("line", { y1: T, y2: T + gh, x1: L + gw * g / 4, x2: L + gw * g / 4, stroke: "var(--line2)" })); }
+  sv.append(mk("line", { x1: L, y1: T + gh, x2: W - R, y2: T, stroke: "var(--line)", "stroke-dasharray": "4 4" }));
+  for (const [t, x, y, a] of [["heel", L, H - 10, "start"], ["toe", W - R, H - 10, "end"], ["127", L - 6, T + 4, "end"], ["0", L - 6, T + gh + 4, "end"]]) { const e = mk("text", { x, y, "text-anchor": a, "font-size": 11, fill: "var(--mute)" }); e.textContent = t; sv.append(e); }
+  let d = ""; for (let q = 0; q <= 160; q++) { const x = q / 160; d += (q ? "L" : "M") + (L + gw * x).toFixed(1) + " " + (T + gh * (1 - curveY(pts, smooth, x))).toFixed(1); }
+  const path = mk("path", { d, fill: "none", stroke: "var(--acc)", "stroke-width": 2.2, id: "curvePath" }); sv.append(path);
+  const dots = pts.map((v, i) => { const c = mk("circle", { cx: X(i), cy: Y(v), r: 6, fill: "var(--ink)", class: "pt", tabindex: 0, "data-pt": i, "aria-label": `point ${i + 1}: ${v}` }); sv.append(c); return c; });
+  const live = pts.slice(), redraw = () => { let dd = ""; for (let q = 0; q <= 160; q++) { const x = q / 160; dd += (q ? "L" : "M") + (L + gw * x).toFixed(1) + " " + (T + gh * (1 - curveY(live, smooth, x))).toFixed(1); } path.setAttribute("d", dd); live.forEach((v, i) => { dots[i].setAttribute("cy", Y(v)); dots[i].setAttribute("aria-label", `point ${i + 1}: ${v}`); }); readout.textContent = dragI >= 0 ? `point ${dragI + 1}: ${live[dragI]}` : ""; };
+  let dragI = -1, before = null;
+  const ptr = e => { const r = sv.getBoundingClientRect(), sx = W / r.width; return [(e.clientX - r.left) * sx, (e.clientY - r.top) * (H / r.height)]; };
+  const valAt = y => Math.max(0, Math.min(127, Math.round((1 - (y - T) / gh) * 127)));
+  sv.addEventListener("pointerdown", e => { const [x, y] = ptr(e); dragI = Math.max(0, Math.min(16, Math.round((x - L) / gw * 16))); before = live.slice(); live[dragI] = valAt(y); sv.setPointerCapture(e.pointerId); dots[dragI].classList.add("drag"); redraw(); });
+  sv.addEventListener("pointermove", e => { if (dragI < 0) return; live[dragI] = valAt(ptr(e)[1]); redraw(); });
+  const end = async () => { if (dragI < 0) return; dots[dragI].classList.remove("drag"); dragI = -1; if (live.some((v, i) => v !== before[i])) { curveUndo[k] = curveUndo[k] || []; curveUndo[k].push(before); await writePts(live.slice(), before); } else redraw(); };
+  sv.addEventListener("pointerup", end); sv.addEventListener("pointercancel", end);
+  dots.forEach((c, i) => c.addEventListener("keydown", async e => { const st = e.shiftKey ? 8 : 1, dv = e.key === "ArrowUp" ? st : e.key === "ArrowDown" ? -st : 0; if (!dv) return; e.preventDefault(); const prev = live.slice(); live[i] = Math.max(0, Math.min(127, live[i] + dv)); push(); await writePts(live.slice(), prev); const nd = document.querySelector(`#curveSvg [data-pt="${i}"]`); if (nd) nd.focus(); }));
+  const readout = el("span", { class: "hint", id: "curveReadout" });
+  // the side: name, join, start from, mirror / flip / undo, used by
+  const nameIn = control(P(0x0911), k, () => renderCurves()); nameIn.style.width = "9em"; nameIn.setAttribute("aria-label", "Curve name"); nameIn.placeholder = `C${k + 1}`;
+  const join = el("select", { "aria-label": "Join", id: "curveJoin" }, el("option", { value: 1 }, "smooth"), el("option", { value: 0 }, "straight")); join.value = smooth;
+  join.onchange = async () => { values[0x0910][k] = await setValue(P(0x0910), k, +join.value); renderCurves(); };
+  const pre = el("select", { "aria-label": "Start from", id: "curvePreset" }, el("option", { value: -1 }, "choose…"), ...CURVE_PRESETS.map(([t], q) => el("option", { value: q }, t)));
+  pre.onchange = async () => { const q = +pre.value; if (q < 0) return; const prev = curvePts(k); push(); const f = CURVE_PRESETS[q][1];
+    const np = Array.from({ length: 17 }, (_, i) => Math.max(0, Math.min(127, Math.round(f(i / 16) * 127))));
+    if (q === 9 && +join.value) { values[0x0910][k] = await setValue(P(0x0910), k, 0); }   // steps want straight joins
+    await writePts(np, prev); };
+  const btn = (t, id, f, dis = false) => { const b = el("button", { id, onclick: f }, t); b.disabled = dis; return b; };
+  const ops = el("div", { class: "row", style: "gap:6px" },
+    btn("Mirror ↔", "curveMirror", async () => { const prev = curvePts(k); push(); await writePts(prev.slice().reverse(), prev); }),
+    btn("Flip ↕", "curveFlip", async () => { const prev = curvePts(k); push(); await writePts(prev.map(v => 127 - v), prev); }),
+    btn("Undo", "curveUndoBtn", async () => { const st = curveUndo[k]; if (!st || !st.length) return; const prev = curvePts(k); await writePts(st.pop(), prev); }, !(curveUndo[k] && curveUndo[k].length)));
+  const users = curveUsers(k);
+  const side = el("div", { class: "cvside" },
+    el("label", { class: "gfield" }, el("span", { class: "hint" }, "Name (shown in the lines' Curve list)"), nameIn),
+    el("label", { class: "gfield" }, el("span", { class: "hint" }, "Join the dots"), join),
+    el("label", { class: "gfield" }, el("span", { class: "hint" }, "Start from"), pre), ops,
+    el("div", { id: "curveUsers" }, el("div", { class: "hint" }, "Used by (this layer):"), users.length ? el("ul", { style: "margin:2px 0 0; padding-left:18px" }, ...users.map(u => el("li", {}, u))) : el("div", { class: "hint" }, "no line yet: pick it in Inputs › a pedal's line › Curve")));
+  ui.replaceChildren(tabs, el("div", { class: "cvwrap" }, el("div", {}, sv, el("div", { style: "min-height:18px" }, readout)), side));
+}
 const GEN_SHAPES = [["sine", "triangle", "saw up", "saw down", "square", "pulse 25 %", "pulse 75 %"], ["random", "random walk ± n", "random, no repeat"],
                     ["next", "back", "ping-pong", "shuffle"], ["wrap", "bounce"]];
 const GEN_TYPES = ["wave", "random", "list", "counter"];
