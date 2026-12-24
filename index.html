@@ -55,6 +55,8 @@
   .field { display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:40px; }
   .gflds { display:grid; grid-template-columns:repeat(4, max-content); gap:10px 18px; margin-bottom:10px; align-items:start; } @media (max-width:820px) { .gflds { grid-template-columns:repeat(2, max-content); } } .gfield { display:flex; flex-direction:column; gap:4px; min-width:130px; } .gfield select { width:auto; flex:none; }
   .kv3 .hint { font-size:14px; color:inherit; }
+  .btnDet { font-size:12px; height:28px; padding:0 8px; white-space:nowrap; max-width:22em; overflow:hidden; text-overflow:ellipsis; }
+  #lines tr.detrow td { padding-top:0; border-top:0; }
   .kvp { display:grid; grid-template-columns:auto auto 1fr; gap:6px 12px; align-items:center; font-size:14px; }
   .kvp > span { min-height:36px; display:flex; align-items:center; } .kvp select.narrow { width:5.6em; } .kvp > span:nth-child(odd):not(.respPic) { color:var(--mute); }
   .kvp .lbl2 { flex-direction:column; align-items:flex-start; justify-content:center; line-height:1.3; } .kvp .lbl2 small { color:var(--ink, inherit); font-size:12px; }
@@ -173,7 +175,7 @@
         <p id="layerNote" class="hidden" style="margin:0 0 8px; font-size:13px; background:var(--accbg); border-radius:6px; padding:6px 10px"></p>
         <div style="overflow-x:auto"><table id="lines"></table></div>
         <div class="row" style="margin-top:10px"><button id="btnAddLine">+ Add line</button><span class="hint" id="lineHint"></span></div>
-        <p class="hint" style="margin:8px 0 0">Templates replace this input's lines; the box menu (Menu › Lines) has the same ones, and its Curve and Toggle items edit line 1.</p>
+        <p class="hint" style="margin:8px 0 0">Templates replace this input's lines; the box menu (Menu › Lines) has the same ones. On a switch, the box's momentary / toggle item edits line 1.</p>
       </div>
       <dialog id="ccDlg" aria-labelledby="ccDlgTitle">
         <h3 id="ccDlgTitle">CC already in use</h3>
@@ -677,11 +679,11 @@ const AC_DOC = {
   cc14: ["Sends a Control Change at 14 bits: CC n (0-31) for the coarse part and CC n+32 for the fine part, on the line's channel.",
        "For software that reads 14-bit CCs: much finer than 128 steps. The values go out as 14-bit numbers (0-16383), but the pedal itself is measured at about 10-11 bits and filtered, so expect roughly 1000-1500 real steps over the travel, not 16384. Values a and b are 0-127 as for a CC (127 = the top, 16383). What it sends per event:\n- one-time event: a\n- held: on / off: a when the switch goes down, b when it comes up\n- continuous: follows the pedal from a (heel) to b (toe) in fine steps, through the line's curve",
        "Example:\n- a smooth filter sweep: continuous → CC 14-bit 1, 0 → 127 (CC 1 + CC 33)"],
-  nrpn: ["Sends an NRPN: parameter number 0-16383 and a 14-bit value, on the line's channel.",
-       "What goes out each time: CC 99 and CC 98 (the parameter number), then CC 6 and CC 38 (the value). Values a and b are 0-127 (127 = 16383), as for CC 14-bit. As there: sent as 14-bit values, measured at about 10-11 bits and filtered (roughly 1000-1500 real steps). Not on \"passes a value\" or zone events (their value field holds the number).",
+  nrpn: ["Sends an NRPN (a non-registered parameter number) to a synth parameter: parameter 0-16383, on the line's channel.",
+       "Each change sends four messages: CC 99 and CC 98 pick the parameter, CC 6 and CC 38 carry the value. Set a and b from 0 to 127, as for a CC; the box turns them into 14-bit values (127 = 16383). A pedal is read at about 10-11 bits, so it gives roughly 1000-1500 real steps, far more than 128. Not available on the events \"passes a value\", \"enters a zone\" and \"leaves a zone\".",
        "Example:\n- a synth parameter: continuous → NRPN 148, 0 → 127"],
   pitchbend: ["Sends pitch bend on the line's channel, depth a (127 = the full bend range set in the synth).",
-       "Shapes on a pedal:\n- up: heel = no bend, toe = bend up\n- down: heel = no bend, toe = bend down\n- both ways: heel = down, middle = no bend, toe = up, with a dead zone around the middle (0-25 % of the travel, default 5)\n- up, from the heel: heel = bend up, toe = no bend\n- down, from the heel: heel = bend down, toe = no bend (a dive)\nOn a switch (up or down): held bends while the switch is down and goes back to no bend on release; other events bend and stay. With Glide the bend slides there and back.",
+       "Shapes on a pedal:\n- up (heel 0 → toe up): no bend at the heel, full bend up at the toe\n- down (heel 0 → toe down): no bend at the heel, full bend down at the toe\n- both ways: down at the heel, no bend in the middle, up at the toe, with a dead zone around the middle (0-25 % of the travel, default 5)\n- up (heel up → toe 0): full bend up at the heel, no bend at the toe\n- down (heel down → toe 0): full bend down at the heel, no bend at the toe (a dive)\nOn a switch (up or down): held bends while the switch is down and goes back to no bend on release; other events bend and stay. With Glide the bend slides there and back.",
        "Examples:\n- a whammy pedal: continuous → Pitch bend up, depth 127\n- a dip on a switch: held → Pitch bend down, depth 40"],
   note: ["Plays a note: note number, velocity a.",
        "How long it sounds:\n- held: on / off: while the switch is down\n- one-time event: b × 10 ms (b = 0: 200 ms)\n- not for \"continuous\"",
@@ -776,7 +778,8 @@ function renderPick() {
   }
   $("jackPick").replaceChildren(...groups);
 }
-let fwNum = 0;                // firmware version as a number (0.9.28 = 928), for features the table can't show
+let fwNum = 0;
+const linesOpen = new Set();   // 0.9.29: lines whose details row (channel, out, glide, delay) is open, "input:line"                // firmware version as a number (0.9.28 = 928), for features the table can't show
 const GLIDE_MS = [0, 20, 50, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 4000, 6000, 8000];   // 0.9.28
 const GLIDE_AC = ["cc", "cctoggle", "cc14", "nrpn", "pitchbend"];
 let pedalHelpOpen = false;    // 0.9.28: one "What do these settings do?" box for the pedal (was smoothing / response)
@@ -906,7 +909,9 @@ function renderInputs(force) {
   const AT_EV = ["up", "down", "zonein", "zoneout"], hasDelay = nb >= 13;
   const hasOut = hasDelay && P(0x0501) != null; const hasGlide = hasDelay && fwNum >= 928;   // 0.9.28   // 0.9.23: per-line output (firmware with ports)
   const needAt = !sw && rowsShown.some(k => AT_EV.includes(ev[lineAt(k)[0]]));
-  const head = el("tr", {}, ...["#", "When", "Do", "Number", "Value(s)", ...(cv.length && !sw ? ["Curve"] : []), "Channel", ...(hasOut ? ["Out"] : []), ...(needAt ? ["At"] : []), ...(hasDelay ? ["Delay ms"] : []), ...(hasGlide ? ["Glide"] : [])].map(h => el("th", { title: h === "Glide" ? "The value moves to its new value over this time instead of jumping" : h === "Delay ms" ? "Wait this long (ms) before the line sends" : h === "Number" ? "CC number, note number or program" : h === "Out" ? "Where the line sends: as the routing of the pedals, or one port only" : "" }, h)));
+  // 0.9.29 (Roel: layout B): one row per line for what it does; channel, out, glide and delay in a details row per line
+  const nCols = 5 + (cv.length && !sw ? 1 : 0) + (needAt ? 1 : 0) + 1;
+  const head = el("tr", {}, ...["#", "When", "Do", "Number", "Value(s)", ...(cv.length && !sw ? ["Curve"] : []), ...(needAt ? ["At"] : []), "Sends"].map(h => el("th", { title: h === "Sends" ? "Channel, out, glide and delay: open with the button" : h === "Number" ? "CC number, note number or program" : "" }, h)));
   const rows = [head];
   rowsShown.forEach((k, pos) => {
     const idx = lineInput * 8 + k, v = lineAt(k);
@@ -1013,7 +1018,7 @@ function renderInputs(force) {
     if (isGen) vals.replaceChildren(gmode, ...(v[3] === 9 ? [gmul] : []));
     // 0.9.27: pitch bend shape (num), NRPN number 0-16383 (num = LSB, the value field = MSB)
     const pbCont = evName === "cont";   // 0.9.28: on a switch only up / down
-    const pbsel = el("select", { class: "ac", "aria-label": "Bend shape" }, ...(pbCont ? [[0, "up"], [1, "down"], [2, "both ways"], [3, "up, from the heel"], [4, "down, from the heel"]] : [[0, "up"], [1, "down"]]).map(([q, t]) => el("option", { value: q }, t))); pbsel.value = Math.min(v[2], pbCont ? 4 : 1); pbsel.disabled = empty;
+    const pbsel = el("select", { class: "ac", "aria-label": "Bend shape" }, ...(pbCont ? [[0, "up (heel 0 → toe up)"], [1, "down (heel 0 → toe down)"], [2, "both ways"], [3, "up (heel up → toe 0)"], [4, "down (heel down → toe 0)"]] : [[0, "up"], [1, "down"]]).map(([q, t]) => el("option", { value: q }, t))); pbsel.value = Math.min(v[2], pbCont ? 4 : 1); pbsel.disabled = empty;
     pbsel.onchange = () => { cc.value = pbsel.value; save(false); };
     const pnum = num((v[2] & 127) | ((v[6] & 127) << 7), 0, 16383, "NRPN number"); pnum.style.width = "4.6em"; pnum.disabled = empty; pnum.title = "NRPN parameter number 0-16383 (MSB × 128 + LSB)";
     pnum.onchange = () => { const x = Math.max(0, Math.min(16383, +pnum.value | 0)); cc.value = x & 127; at.value = x >> 7; save(false); };
@@ -1022,14 +1027,27 @@ function renderInputs(force) {
     const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isRt ? [rmode] : isGen ? [gsel] : isPb ? [pbsel] : isNrpn ? [pnum] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
     const tds = [el("td", { class: "hint" }, String(pos + 1)), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), ccTd, vals];
     if (cv.length && !sw) tds.push(el("td", { style: "white-space:nowrap" }, ...(evName === "cont" ? [cvSel, ...(cv[v[8]] === "steps" ? [" ", steps] : [])] : [])));
-    tds.push(el("td", {}, isAll ? "" : ch));
-    if (hasOut) tds.push(el("td", {}, isAll && !isRt ? "" : outSel));
     if (needAt) tds.push(el("td", { style: "white-space:nowrap" }, ...(isZone ? [at, " ", el("span", { class: "hint" }, "–"), " ", hi] : (evName === "up" || evName === "down") ? [at] : [])));
-    if (hasDelay) tds.push(el("td", {}, delay));
-    if (hasGlide) { for (const f of [glSel, glShape]) f.disabled = empty; tds.push(el("td", {}, GLIDE_AC.includes(acName) ? el("span", { class: "row", style: "gap:4px; flex-wrap:nowrap" }, glSel, ...(gIdx ? [glShape] : [])) : el("span", { class: "hint" }, "—"))); glSel.onchange = glShape.onchange = () => save(false); }
+    // details: channel · out · glide · delay (glide before delay, Roel 0.9.29)
+    const glides = hasGlide && GLIDE_AC.includes(acName), showCh = !isAll, showOut = hasOut && !(isAll && !isRt);
+    const dk = `${lineInput}:${k}`, open = linesOpen.has(dk);
+    const fmtMs = m => m >= 1000 ? `${m / 1000} s` : `${m} ms`;
+    const sum = [...(showCh ? [+v[5] ? `ch ${v[5]}` : "global"] : []), ...(showOut ? [+v[7] ? outSel.options[outSel.selectedIndex].text : "routing"] : []),
+      ...(glides && gIdx ? [`glide ${fmtMs(GLIDE_MS[gIdx])}${gSmooth ? " smooth" : ""}`] : []), ...(dMs ? [`delay ${dMs} ms`] : [])].join(" · ") || "details";
+    const det = el("button", { class: "btnDet", "aria-expanded": open ? "true" : "false", title: "Channel, out, glide and delay", onclick: () => { open ? linesOpen.delete(dk) : linesOpen.add(dk); renderInputs(); } }, (open ? "▾ " : "▸ ") + (open ? "details" : sum));
+    det.disabled = empty;
+    tds.push(el("td", { style: "white-space:nowrap" }, det));
     rows.push(el("tr", { "data-line": k }, ...tds));
+    if (open && !empty) {
+      if (hasGlide) { for (const f of [glSel, glShape]) f.disabled = empty; glSel.onchange = glShape.onchange = () => save(false); }
+      const lab = t => el("span", { class: "hint" }, t);
+      rows.push(el("tr", { class: "detrow", "data-det": k }, el("td", {}), el("td", { colspan: nCols - 1 }, el("span", { class: "row", style: "gap:8px; flex-wrap:wrap" },
+        ...(showCh ? [lab("channel"), ch] : []), ...(showOut ? [lab("out"), outSel] : []),
+        ...(glides ? [lab("glide"), glSel, ...(gIdx ? [glShape] : [])] : []),
+        ...(hasDelay ? [lab("delay"), delay, lab("ms")] : [])))));
+    }
   });
-  if (rowsShown.length === 0) rows.push(el("tr", {}, el("td", { colspan: 10, class: "hint" }, "No lines: this input sends nothing. Add one, or start from a template.")));
+  if (rowsShown.length === 0) rows.push(el("tr", {}, el("td", { colspan: nCols, class: "hint" }, "No lines: this input sends nothing. Add one, or start from a template.")));
   $("lines").replaceChildren(...rows);
   const left = free.length - (extraRow >= 0 ? 1 : 0);
   $("btnAddLine").classList.remove("hidden");
