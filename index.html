@@ -463,7 +463,7 @@ function render() {
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
   const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
-    0x0108, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814]);   // 0.9.16: generators (own section)
+    0x0108, 0x0109, 0x010A, 0x010B, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814]);   // 0.9.16: generators (own section)
   const LABEL = { 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages (letter + name on a change)", 0x0016: "Clock messages (start, stop, tempo)", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
   for (const p of params) {
@@ -631,7 +631,7 @@ const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes
   press: "The moment the switch goes down, every time. Never waits.", release: "The moment the switch comes up, every time, also after a long press.",
   tap: "On release, but only after a short press (shorter than the long-press time). Never after a long press.",
   long: "While the switch is still down, as soon as it has been held for the long-press time.", longrel: "On release after a long press.",
-  cont: "Every change of the pedal. What it can do:\n- CC: the value goes from a (heel) to b (toe) along the line's curve; b smaller than a reverses it\n- Internal clock: set tempo, sweeping between two tempos\n- Generator: scrub, the pedal picks the point (×1-×8 cycles per sweep)\nA pedal whose reading wobbles: set Smoothing in the pedal box above (light or strong), or in the PEDAL menu on the box.",
+  cont: "Every change of the pedal. What it can do:\n- CC: the value goes from a (heel) to b (toe) along the line's curve; b smaller than a reverses it\n- CC 14-bit and NRPN: the same, in 16384 fine steps\n- Pitch bend: up, down or both ways\n- Internal clock: set tempo, sweeping between two tempos (in 0.1 BPM steps)\n- Generator: scrub, the pedal picks the point (×1-×8 cycles per sweep)\nA pedal whose reading wobbles: set Smoothing in the pedal box above (light or strong), or in the PEDAL menu on the box.",
   toe: "Past 97 % of the travel.", leavetoe: "Back below 90 % after the toe. The gap stops it chattering.",
   heel: "Below 3 % of the travel.", leaveheel: "Back above 10 % after the heel.",
   up: "When the pedal crosses the value in \"At\" going up (2 steps of hysteresis).", down: "When the pedal crosses the value in \"At\" going down.",
@@ -642,14 +642,14 @@ const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes
   movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
   stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
   stopup: "When a toe-wards movement ends:\n- the pedal rests, or\n- it turns back heel-wards (4 steps)", stopdown: "When a heel-wards movement ends:\n- the pedal rests, or\n- it turns back toe-wards (4 steps)" };
-const AC_ORDER = ["cc", "cctoggle", "ccpulse", "note", "noteon", "noteoff", "pc", "realtime", "panic", "clock", "generator", "layer", "sendall"];   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
-const AC_LABEL = { "-": "—", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", noteon: "Note on", noteoff: "Note off", panic: "MIDI panic", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator" };
-const AC_HELP = { cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
+const AC_ORDER = ["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "panic", "clock", "generator", "layer", "sendall"];   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
+const AC_LABEL = { "-": "—", cc14: "CC 14-bit", nrpn: "NRPN", pitchbend: "Pitch bend", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", noteon: "Note on", noteoff: "Note off", panic: "MIDI panic", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator" };
+const AC_HELP = { cc14: "A CC at 14 bits (CC n + CC n+32): a (held: a, then b; continuous: a → b) in fine steps.", nrpn: "An NRPN parameter (0-16383) at 14 bits: a (held: a, then b; continuous: a → b).", pitchbend: "Pitch bend: up, down or both ways, depth a (127 = full bend).", cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
   note: "Note on with velocity a; off on release (held) or after b × 10 ms.", noteon: "Only the note on (velocity a); a Note off line ends it.", noteoff: "Only the note off for that note number.", panic: "All notes off, all sound off and sustain off on every port and channel.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back.", clock: "Start, stop, continue, tap tempo or set the tempo of the box's internal clock (nothing when the box follows another clock).",
   realtime: "Sends MIDI start, stop or continue on its own, where the pedals' routing goes.",
   generator: "Controls generator G1-G4: start, stop, step, reset… On a pedal: scrub (the pedal picks the point)." };
 const CC_ACTIONS = ["cc", "cctoggle", "ccpulse"];
-const AC_CONT = ["cc", "clock", "generator"];   // 0.9.20: what a "continuous" line can do (CC follows the pedal, set tempo, scrub)
+const AC_CONT = ["cc", "cc14", "nrpn", "pitchbend", "clock", "generator"];   // 0.9.27: + 14-bit   // 0.9.20: what a "continuous" line can do (CC follows the pedal, set tempo, scrub)
 // 0.9.18 help text style: "\n" starts a new paragraph, a line starting with "- " is one entry of a list (one line each)
 function helpText(t) {
   const out = []; let ul = null;
@@ -670,6 +670,15 @@ const AC_DOC = {
   ccpulse: ["Sends a, then b 50 ms later: a short button press for the computer.",
        "For software that reacts to a CC as a button and needs it released again: one event gives a complete press and release. Not for \"continuous\".",
        "Example:\n- next marker or next scene: tap release → CC pulse 40, 127 then 0"],
+  cc14: ["Sends a Control Change at 14 bits: CC n (0-31) for the coarse part and CC n+32 for the fine part, on the line's channel.",
+       "For software that reads 14-bit CCs: 16384 steps instead of 128. Values a and b are 0-127 as for a CC (127 = the top, 16383). What it sends per event:\n- one-time event: a\n- held: on / off: a when the switch goes down, b when it comes up\n- continuous: follows the pedal from a (heel) to b (toe) in fine steps, through the line's curve",
+       "Example:\n- a smooth filter sweep: continuous → CC 14-bit 1, 0 → 127 (CC 1 + CC 33)"],
+  nrpn: ["Sends an NRPN: parameter number 0-16383 and a 14-bit value, on the line's channel.",
+       "What goes out each time: CC 99 and CC 98 (the parameter number), then CC 6 and CC 38 (the value). Values a and b are 0-127 (127 = 16383), as for CC 14-bit. Not on \"passes a value\" or zone events (their value field holds the number).",
+       "Example:\n- a synth parameter: continuous → NRPN 148, 0 → 127"],
+  pitchbend: ["Sends pitch bend on the line's channel, depth a (127 = the full bend range set in the synth).",
+       "Shapes:\n- up: heel = no bend, toe = bend up\n- down: heel = no bend, toe = bend down\n- both ways: heel = down, middle = no bend (a small dead zone), toe = up\nOn a switch: held bends while the switch is down and goes back to no bend on release; other events bend and stay. A glide between the two comes later.",
+       "Examples:\n- a whammy pedal: continuous → Pitch bend up, depth 127\n- a dip on a switch: held → Pitch bend down, depth 40"],
   note: ["Plays a note: note number, velocity a.",
        "How long it sounds:\n- held: on / off: while the switch is down\n- one-time event: b × 10 ms (b = 0: 200 ms)\n- not for \"continuous\"",
        "Examples:\n- a kick drum: held → Note 36, velocity 100\n- a one-shot on the toe: toe down → Note 60, 110, length 30 (300 ms)"],
@@ -764,6 +773,22 @@ function renderPick() {
   $("jackPick").replaceChildren(...groups);
 }
 let smoothHelpOpen = false;   // the "What is smoothing?" box stays open across redraws
+let respHelpOpen = false;     // 0.9.27 "What is the response?" box
+// 0.9.27 pedal response (as the firmware's response_apply): linear, soft heel, soft toe, soft ends, halfway (x^k through (h, 0.5))
+function respY(m, h, x) {
+  if (m === 1) return x * x; if (m === 2) return 1 - (1 - x) * (1 - x); if (m === 3) return x * x * (3 - 2 * x);
+  if (m === 4 && h >= 10 && h <= 90 && h !== 50) return Math.pow(x, Math.log(0.5) / Math.log(h / 100));
+  return x;
+}
+function respSvg(m, h) {
+  const ns = "http://www.w3.org/2000/svg", sv = document.createElementNS(ns, "svg");
+  sv.setAttribute("width", "54"); sv.setAttribute("height", "54"); sv.setAttribute("viewBox", "0 0 54 54"); sv.setAttribute("role", "img"); sv.id = "respSvg";
+  sv.setAttribute("aria-label", "Response curve");
+  let d = ""; for (let i = 0; i <= 46; i++) { const x = i / 46, y = respY(m, h, x); d += (i ? "L" : "M") + (4 + i).toFixed(1) + " " + (50 - y * 46).toFixed(1); }
+  sv.innerHTML = '<rect x="1" y="1" width="52" height="52" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.25"/><line x1="4" y1="50" x2="50" y2="4" stroke="currentColor" stroke-opacity="0.3" stroke-dasharray="2 3"/>'
+    + `<path d="${d}" fill="none" stroke="#2563eb" stroke-width="2"/>` + (m === 4 && h ? `<circle cx="${(4 + h / 100 * 46).toFixed(1)}" cy="27" r="3" fill="#2563eb"/>` : "");
+  return sv;
+}
 function renderInfo() {
   const i = lineInput, j = i < 4 ? i : i < 12 ? (i - 4) >> 1 : -1;
   const now = j >= 0 ? TYPE_NAME[liveType[j]] : (liveSw1 & 4 ? "switch" : "nothing plugged in");
@@ -775,15 +800,36 @@ function renderInfo() {
     const rows = [el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now)];
     if (pc) rows.push(el("span", {}, "Calibration"), el("span", { class: "row", style: "gap:10px" }, control(pc, j), pf ? control(pf, j) : ""));
     if (pi) rows.push(el("span", {}, "Pedal reads backwards"), el("span", {}, control(pi, j)));
+    const pr = P(0x0109), ph = P(0x010A), psh = P(0x010B);   // 0.9.27 pedal response + halfway point
+    if (pr) {
+      const hv = ph && values[0x010A] ? values[0x010A][j] || 0 : 0, rv = values[0x0109] ? values[0x0109][j] || 0 : 0;
+      const rsel = el("select", { id: "selResp", "aria-label": "Pedal response" }, ...pr.labels.map((l, k) => k === 4 && !hv ? null : el("option", { value: k }, k === 4 ? "from halfway point" : l)).filter(Boolean));
+      rsel.value = rv;
+      rsel.onchange = async () => { values[0x0109][j] = await setValue(pr, j, +rsel.value); renderInfo(); };
+      rows.push(el("span", {}, "Response"), el("span", { class: "row", style: "gap:10px" }, rsel, respSvg(rv, hv),
+        el("button", { class: "helpbtn", id: "btnRespHelp", onclick: () => { respHelpOpen = !respHelpOpen; $("respHelp").classList.toggle("hidden", !respHelpOpen); } }, "What is the response?")));
+      if (ph) {
+        const refreshResp = async () => { values[0x010A][j] = await getValue(ph, j); values[0x0109][j] = await getValue(pr, j); renderInfo(); };
+        rows.push(el("span", {}, "Halfway point"), el("span", { class: "row", style: "gap:10px" }, el("span", { id: "halfNow" }, hv ? `at ${hv} % of the travel` : "not set"),
+          ...(psh ? [el("button", { id: "btnSetHalf", title: "Put the pedal where it feels halfway, then press", onclick: async () => {
+            if (liveType[j] !== 3) { log("Set halfway: plug in an expression pedal first"); return; }
+            await setValue(psh, j, 1); await refreshResp(); log(`PEDAL ${j + 1}: halfway point at ${values[0x010A][j]} % of the travel`); } }, "Set halfway")] : []),
+          ...(hv ? [el("button", { id: "btnClearHalf", onclick: async () => { await setValue(ph, j, 0); await refreshResp(); } }, "Clear")] : [])));
+      }
+    }
     const ps = P(0x0108);                            // 0.9.20: for pedals whose reading wobbles (cheap pots)
     if (ps) rows.push(el("span", {}, "Smoothing"), el("span", { class: "row", style: "gap:10px" }, control(ps, j),
       el("button", { class: "helpbtn", id: "btnSmoothHelp", onclick: () => { smoothHelpOpen = !smoothHelpOpen; $("smoothHelp").classList.toggle("hidden", !smoothHelpOpen); } }, "What is smoothing?")));
     card.push(el("div", { class: "kv3" }, ...rows));
+    if (pr) card.push(el("div", { class: "helpbox" + (respHelpOpen ? "" : " hidden"), id: "respHelp", role: "dialog", "aria-label": "What the response does", style: "margin:8px 0" },
+      el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What the response does"),
+        el("button", { onclick: () => { respHelpOpen = false; $("respHelp").classList.add("hidden"); } }, "Close")),
+      helpText("How the pedal itself reads, for every line and every layer of this jack (the lines' own curves come on top, for the music). Choices:\n- linear: as the pedal reads\n- soft heel: fine control near the heel\n- soft toe: fine control near the toe\n- soft ends: fine at both ends\n- from halfway point: bends the reading so the point where the pedal feels halfway sends the middle value\nThe halfway point fixes pedals with a log pot (many read about 70 % at half travel). To set it:\n- here: put the pedal where it feels halfway, then Set halfway\n- on the box: the last step of Menu › PEDAL › Calibrate (BACK skips it)\nAlso in Menu › PEDAL › Response on the box. Works at full resolution (14-bit), so nothing gets steppy.")));
     if (ps) card.push(el("div", { class: "helpbox" + (smoothHelpOpen ? "" : " hidden"), id: "smoothHelp", role: "dialog", "aria-label": "What smoothing does", style: "margin:8px 0" },
       el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What smoothing does"),
         el("button", { onclick: () => { smoothHelpOpen = false; $("smoothHelp").classList.add("hidden"); } }, "Close")),
       helpText("For a pedal whose reading wobbles (a worn or cheap pot): when the pedal turns around, the value only follows after a bit more travel, so it doesn't jump back and forth.\n- off: every step is sent (best for good pedals)\n- light: a turn-around needs about 1.2 % of the travel\n- strong: a turn-around needs about 2.4 % of the travel\nMoving on in the same direction still sends every step. Works on continuous CC lines and generator scrub.\nAlso in Menu › PEDAL on the box.")));
-    card.push(el("div", { class: "note" }, "This only corrects the hardware, for every line: turn it on for a pedal that sends its highest value at the heel. Curve and range are set per line."));
+    card.push(el("div", { class: "note" }, "These belong to the pedal, for every line: reads backwards for a pedal that sends its highest value at the heel, response for how it feels. Curve and range for the music are set per line."));
   } else {
     card.push(el("div", { class: "cap" }, "The switch itself · belongs to the jack"));
     card.push(el("div", { class: "kv" }, el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now),
@@ -863,20 +909,23 @@ function renderInputs(force) {
     evSel.value = v[0];
     const aco = ns => ns.map(n => ac.indexOf(n)).filter(i => i > 0).map(i => [i, AC_LABEL[ac[i]] || ac[i]]);
     const contEv = evName === "cont", contOk = n => !contEv || AC_CONT.includes(n);   // 0.9.20: "continuous" only offers what works on it
-    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "note", "noteon", "noteoff", "pc", "realtime", "panic"].filter(contOk))], ["Control the box", aco(["clock", "generator", "layer", "sendall"].filter(contOk))],
+    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "panic"].filter(contOk))], ["Control the box", aco(["clock", "generator", "layer", "sendall"].filter(contOk))],
       ["Other", contEv ? [] : ac.map((n, i) => i).filter(i => i && !AC_ORDER.includes(ac[i])).map(i => [i, AC_LABEL[ac[i]] || ac[i]])]])); acSel.value = v[1] || 1;
     const num = (val, min = 0, max = 127, aria = "") => el("input", { type: "number", min, max, value: val, "aria-label": aria });
     const isLayer = acName === "layer", isClock = acName === "clock", isRt = acName === "realtime", isGen = acName === "generator";
     const isNoteOn = acName === "noteon", isNoteOff = acName === "noteoff";   // 0.9.24
     const isNote = acName === "note", isPc = acName === "pc" || isNoteOff, isAll = acName === "sendall" || acName === "panic" || isLayer || isClock || isRt || isGen, isZone = evName === "zonein" || evName === "zoneout";
     const anyNote = isNote || isNoteOn || isNoteOff;
-    const cc = num(v[2], 0, 127, anyNote ? "Note number" : isPc ? "Program" : "CC number"), a = num(v[3], 0, 127, isNote || isNoteOn ? "Velocity" : "First value"),
+    const isPb = acName === "pitchbend", isCc14 = acName === "cc14", isNrpn = acName === "nrpn";   // 0.9.27
+    const cc = num(v[2], 0, isCc14 ? 31 : 127, anyNote ? "Note number" : isPc ? "Program" : isCc14 ? "CC number (0-31)" : "CC number"), a = num(v[3], 0, 127, isNote || isNoteOn ? "Velocity" : isPb ? "Depth" : "First value"),
       b = num(v[4], 0, 127, isNote ? "Length (x 10 ms)" : "Second value"), at = num(v[6], 0, 127, isZone ? "Zone from" : "At value"), hi = num(v[10] ?? 127, 0, 127, "Zone to");
     const dMs = v.length >= 13 ? ((v[11] & 0x7F) | ((v[12] & 0x7F) << 7)) * 10 : 0;
     const delay = el("input", { type: "number", min: 0, max: 5000, step: 10, value: dMs, "aria-label": "Delay (ms)", title: "delay in ms (0-5000, steps of 10)" }); delay.style.width = "3.8em";
     at.style.width = hi.style.width = "3em";
     if (isNote) { a.title = "velocity"; b.title = "length × 10 ms (0 = 200 ms); not used on held"; cc.title = "note number (60 = middle C)"; }
     if (isNoteOn || isNoteOff) { a.title = "velocity"; cc.title = "note number (60 = middle C)"; }
+    if (isCc14) cc.title = "CC 0-31: the coarse part; CC +32 carries the fine part";
+    if (isPb) a.title = "depth (127 = the full bend range set in the synth)";
     const ch = el("select", { class: "ch", "aria-label": "Channel" }, el("option", { value: 0 }, "global"), ...Array.from({ length: 16 }, (_, i) => el("option", { value: i + 1 }, i + 1))); ch.value = v[5];
     const cvSel = el("select", { class: "cv", "aria-label": "Curve" }, ...cv.map((n, i) => el("option", { value: i }, n === "steps" ? "steps…" : n))); cvSel.value = v[8] ?? 0;
     const steps = num(v[9] || 8, 2, 32, "Number of steps"); steps.title = "number of steps (2-32)"; steps.style.width = "3.6em";
@@ -889,7 +938,7 @@ function renderInputs(force) {
     const empty = !v[0];
     for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay, outSel]) f.disabled = empty;
     const heldEv = evName === "held" || evName === "onoff";
-    const two = isNoteOn ? false : isNote ? !heldEv : (heldEv || evName === "cont" || acName === "cctoggle" || acName === "ccpulse");
+    const two = isNoteOn || isPb ? false : isNote ? !heldEv : (heldEv || evName === "cont" || acName === "cctoggle" || acName === "ccpulse");
     const sep = isNote ? "len" : evName === "cont" ? "→" : acName === "ccpulse" ? "then" : "/";
     const save = async (fresh) => {
       const ds = Math.max(0, Math.min(500, Math.round((+delay.value || 0) / 10)));
@@ -904,6 +953,9 @@ function renderInputs(force) {
       if (toCont !== wasCont && ac[nv[1]] === "generator" && acName === "generator") { nv[3] = toCont ? 9 : 2; nv[4] = toCont ? 1 : 0; }   // scrub <-> start / stop
       if (toCont && !wasCont && ac[nv[1]] === "clock" && acName === "clock") { nv[2] = 5; nv[3] = 60; nv[6] = 0; nv[4] = 180 & 127; nv[10] = 180 >> 7; }   // set tempo 60 -> 180
       if (ac[nv[1]] === "layer" && acName !== "layer") nv[2] = 8;   // a new "Layer" line: next layer
+      if (ac[nv[1]] === "pitchbend" && acName !== "pitchbend") { nv[2] = 0; nv[3] = ev[nv[0]] === "cont" ? 127 : 64; }   // 0.9.27: bend up
+      if (ac[nv[1]] === "cc14" && nv[2] > 31) nv[2] = 1;
+      if (ac[nv[1]] === "nrpn" && acName !== "nrpn") nv[6] = 0;
       if (ac[nv[1]] === "realtime" && acName !== "realtime") nv[2] = 3;   // a new real-time line: start / stop
       if (ac[nv[1]] === "generator" && (acName !== "generator" || fresh)) { nv[2] = acName === "generator" ? Math.min(nv[2], 3) : 0; nv[3] = ev[nv[0]] === "cont" ? 9 : (ev[nv[0]] === "held" || ev[nv[0]] === "onoff") ? 3 : 2; nv[4] = nv[3] === 9 ? 1 : 0; }   // 0.9.15: G1, start / stop (pedal: scrub)
       if (ac[nv[1]] === "clock" && acName !== "clock") {  // a new "MIDI clock" line: start / stop (continuous: set tempo 60 -> 180)
@@ -944,7 +996,13 @@ function renderInputs(force) {
     const gmul = el("select", { class: "ac", "aria-label": "Cycles per pedal sweep" }, ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => el("option", { value: n }, "×" + n))); gmul.value = Math.max(1, Math.min(8, v[4] || 1)); gmul.disabled = empty;
     gmul.onchange = () => { b.value = gmul.value; save(false); };   // 0.9.18: scrub x1-x8 (line b)
     if (isGen) vals.replaceChildren(gmode, ...(v[3] === 9 ? [gmul] : []));
-    const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isRt ? [rmode] : isGen ? [gsel] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
+    // 0.9.27: pitch bend shape (num), NRPN number 0-16383 (num = LSB, the value field = MSB)
+    const pbsel = el("select", { class: "ac", "aria-label": "Bend shape" }, ...[[0, "up"], [1, "down"], [2, "both ways"]].map(([q, t]) => el("option", { value: q }, t))); pbsel.value = Math.min(v[2], 2); pbsel.disabled = empty;
+    pbsel.onchange = () => { cc.value = pbsel.value; save(false); };
+    const pnum = num((v[2] & 127) | ((v[6] & 127) << 7), 0, 16383, "NRPN number"); pnum.style.width = "4.6em"; pnum.disabled = empty; pnum.title = "NRPN parameter number 0-16383 (MSB × 128 + LSB)";
+    pnum.onchange = () => { const x = Math.max(0, Math.min(16383, +pnum.value | 0)); cc.value = x & 127; at.value = x >> 7; save(false); };
+    if (isPb) vals.replaceChildren(el("span", { class: "hint" }, "depth "), a);
+    const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isRt ? [rmode] : isGen ? [gsel] : isPb ? [pbsel] : isNrpn ? [pnum] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
     const tds = [el("td", { class: "hint" }, String(pos + 1)), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), ccTd, vals];
     if (cv.length && !sw) tds.push(el("td", { style: "white-space:nowrap" }, ...(evName === "cont" ? [cvSel, ...(cv[v[8]] === "steps" ? [" ", steps] : [])] : [])));
     tds.push(el("td", {}, isAll ? "" : ch));
@@ -961,7 +1019,7 @@ function renderInputs(force) {
   $("btnAddLine").onclick = () => { extraRow = free.find(k => k !== extraRow); renderInputs(); const r = document.querySelector(`#lines tr[data-line="${extraRow}"] select`); if (r) r.focus(); };
   const first = used.length ? lineAt(used[0]) : null;
   const mode = sw && first && used[0] === 0 ? (ac[first[1]] === "cctoggle" && ev[first[0]] === "press" ? "toggle" : (ev[first[0]] === "held" || ev[first[0]] === "onoff") && ac[first[1]] === "cc" ? "momentary" : "custom") : sw ? "custom" : "";
-  $("lineHint").textContent = !used.length ? "" : sw ? `Line 1 is what the box menu shows as momentary / toggle (now: ${mode}).` : "Line 1 is what the box menu shows as Curve.";
+  $("lineHint").textContent = !used.length ? "" : sw ? `Line 1 is what the box menu shows as momentary / toggle (now: ${mode}).` : "Curves here are per line (the music); the box menu's Response is the pedal itself.";
   $("evHelpTitle").textContent = `When each event happens (${sw ? "switch" : "pedal"})`;
   $("evHelpList").replaceChildren(...allowed.filter(n => n !== "onoff").map(n => el("div", { class: "hrow" }, el("b", {}, EV_LABEL[n]), helpText(EV_WHEN[n] || ""))),
     el("div", { class: "hrow" }, el("b", {}, "What the line then does"), el("span", {}, "See \"What does each action do?\".")));
@@ -1185,7 +1243,7 @@ function renderLayers() {
     pick.push(el("div", { class: "helpbox" + (pickupHelpOpen ? "" : " hidden"), id: "pickupHelp", role: "dialog", "aria-label": "What pick-up does", style: "margin:0 0 12px" },
       el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "Pedals after a layer change"),
         el("button", { onclick: () => { pickupHelpOpen = false; $("pickupHelp").classList.add("hidden"); } }, "Close")),
-      helpText("After a layer change a pedal can be somewhere else than where its CC was left. What a continuous CC line does then:\n- off (jump): sends the pedal's position at once; the value jumps\n- pick-up: sends nothing until the pedal reaches the value the box last sent on that CC and channel (or moves fast past it), then follows\n- value scaling: starts from the old value and moves at once, in proportion: from where the pedal is to the toe it goes from the old value to the top of the line's range, to the heel down to the bottom; at the toe or heel both meet and the line follows the pedal again\nSend all states sends everything at once, also pedals that are still waiting or scaling. A CC the box hasn't sent yet just follows the pedal.")));
+      helpText("After a layer change a pedal can be somewhere else than where its CC was left. What a continuous CC line does then:\n- off (jump): sends the pedal's position at once; the value jumps\n- pick-up: sends nothing until the pedal reaches the value the box last sent on that CC and channel (or moves fast past it), then follows\n- value scaling: starts from the old value and moves at once, in proportion: from where the pedal is to the toe it goes from the old value to the top of the line's range, to the heel down to the bottom; at the toe or heel both meet and the line follows the pedal again. If the old value is already at the bottom (or top), moving further that way does nothing until you turn back\nSend all states sends everything at once, also pedals that are still waiting or scaling. A CC the box hasn't sent yet just follows the pedal.")));
   }
   ui.replaceChildren(el("div", { class: "row", id: "layerPills" }, ...pills), card, ...pick,
     el("div", { style: "overflow-x:auto" }, el("table", { id: "layerTable" }, ...tr)),
