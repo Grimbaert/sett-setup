@@ -55,6 +55,10 @@
   .field { display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:40px; }
   .gflds { display:grid; grid-template-columns:repeat(4, max-content); gap:10px 18px; margin-bottom:10px; align-items:start; } @media (max-width:820px) { .gflds { grid-template-columns:repeat(2, max-content); } } .gfield { display:flex; flex-direction:column; gap:4px; min-width:130px; } .gfield select { width:auto; flex:none; }
   .kv3 .hint { font-size:14px; color:inherit; }
+  .kvp { display:grid; grid-template-columns:auto auto 1fr; gap:6px 12px; align-items:center; font-size:14px; }
+  .kvp > span { min-height:36px; display:flex; align-items:center; } .kvp select.narrow { width:5.6em; } .kvp > span:nth-child(odd):not(.respPic) { color:var(--mute); }
+  .kvp .lbl2 { flex-direction:column; align-items:flex-start; justify-content:center; line-height:1.3; } .kvp .lbl2 small { color:var(--ink, inherit); font-size:12px; }
+  .kvp .respPic { align-self:end; } .kvp .respPic svg { width:78px; height:78px; }
   .kv3 { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; align-items:center; font-size:14px; } .kv3 > span:nth-child(odd) { color:var(--mute); } .kv3 > * { min-height:36px; display:flex; align-items:center; }
   .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; } .kv > span:nth-child(odd) { color:var(--mute); }
   .hint { color:var(--mute); font-size:13px; }
@@ -350,7 +354,7 @@ async function useP(i, o) {
   try {
     await identity();
     const r = await send(C.HELLO);
-    const proto = r.b(), maj = r.b(), min = r.b(), pat = r.b(), tab = r.b(), board = r.s(), n = r.w(), free = r.w(), fw = r.more() ? r.s() : `${maj}.${min}.${pat}`;
+    const proto = r.b(), maj = r.b(), min = r.b(), pat = r.b(); fwNum = maj * 10000 + min * 100 + pat; const tab = r.b(), board = r.s(), n = r.w(), free = r.w(), fw = r.more() ? r.s() : `${maj}.${min}.${pat}`;
     if (proto !== 1) log(`protocol ${proto}: this page knows 1; some things may not work`);
     $("info").textContent = `Firmware ${fw} · protocol ${proto} · settings table ${tab} · board ${board} · ${free} bytes free in the settings storage`;
     boxTail = board.slice(-4);
@@ -671,13 +675,13 @@ const AC_DOC = {
        "For software that reacts to a CC as a button and needs it released again: one event gives a complete press and release. Not for \"continuous\".",
        "Example:\n- next marker or next scene: tap release → CC pulse 40, 127 then 0"],
   cc14: ["Sends a Control Change at 14 bits: CC n (0-31) for the coarse part and CC n+32 for the fine part, on the line's channel.",
-       "For software that reads 14-bit CCs: 16384 steps instead of 128. Values a and b are 0-127 as for a CC (127 = the top, 16383). What it sends per event:\n- one-time event: a\n- held: on / off: a when the switch goes down, b when it comes up\n- continuous: follows the pedal from a (heel) to b (toe) in fine steps, through the line's curve",
+       "For software that reads 14-bit CCs: much finer than 128 steps. The values go out as 14-bit numbers (0-16383), but the pedal itself is measured at about 10-11 bits and filtered, so expect roughly 1000-1500 real steps over the travel, not 16384. Values a and b are 0-127 as for a CC (127 = the top, 16383). What it sends per event:\n- one-time event: a\n- held: on / off: a when the switch goes down, b when it comes up\n- continuous: follows the pedal from a (heel) to b (toe) in fine steps, through the line's curve",
        "Example:\n- a smooth filter sweep: continuous → CC 14-bit 1, 0 → 127 (CC 1 + CC 33)"],
   nrpn: ["Sends an NRPN: parameter number 0-16383 and a 14-bit value, on the line's channel.",
-       "What goes out each time: CC 99 and CC 98 (the parameter number), then CC 6 and CC 38 (the value). Values a and b are 0-127 (127 = 16383), as for CC 14-bit. Not on \"passes a value\" or zone events (their value field holds the number).",
+       "What goes out each time: CC 99 and CC 98 (the parameter number), then CC 6 and CC 38 (the value). Values a and b are 0-127 (127 = 16383), as for CC 14-bit. As there: sent as 14-bit values, measured at about 10-11 bits and filtered (roughly 1000-1500 real steps). Not on \"passes a value\" or zone events (their value field holds the number).",
        "Example:\n- a synth parameter: continuous → NRPN 148, 0 → 127"],
   pitchbend: ["Sends pitch bend on the line's channel, depth a (127 = the full bend range set in the synth).",
-       "Shapes:\n- up: heel = no bend, toe = bend up\n- down: heel = no bend, toe = bend down\n- both ways: heel = down, middle = no bend (a small dead zone), toe = up\nOn a switch: held bends while the switch is down and goes back to no bend on release; other events bend and stay. A glide between the two comes later.",
+       "Shapes on a pedal:\n- up: heel = no bend, toe = bend up\n- down: heel = no bend, toe = bend down\n- both ways: heel = down, middle = no bend, toe = up, with a dead zone around the middle (0-25 % of the travel, default 5)\n- up, from the heel: heel = bend up, toe = no bend\n- down, from the heel: heel = bend down, toe = no bend (a dive)\nOn a switch (up or down): held bends while the switch is down and goes back to no bend on release; other events bend and stay. With Glide the bend slides there and back.",
        "Examples:\n- a whammy pedal: continuous → Pitch bend up, depth 127\n- a dip on a switch: held → Pitch bend down, depth 40"],
   note: ["Plays a note: note number, velocity a.",
        "How long it sounds:\n- held: on / off: while the switch is down\n- one-time event: b × 10 ms (b = 0: 200 ms)\n- not for \"continuous\"",
@@ -772,8 +776,10 @@ function renderPick() {
   }
   $("jackPick").replaceChildren(...groups);
 }
-let smoothHelpOpen = false;   // the "What is smoothing?" box stays open across redraws
-let respHelpOpen = false;     // 0.9.27 "What is the response?" box
+let fwNum = 0;                // firmware version as a number (0.9.28 = 928), for features the table can't show
+const GLIDE_MS = [0, 20, 50, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 4000, 6000, 8000];   // 0.9.28
+const GLIDE_AC = ["cc", "cctoggle", "cc14", "nrpn", "pitchbend"];
+let pedalHelpOpen = false;    // 0.9.28: one "What do these settings do?" box for the pedal (was smoothing / response)
 // 0.9.27 pedal response (as the firmware's response_apply): linear, soft heel, soft toe, soft ends, halfway (x^k through (h, 0.5))
 function respY(m, h, x) {
   if (m === 1) return x * x; if (m === 2) return 1 - (1 - x) * (1 - x); if (m === 3) return x * x * (3 - 2 * x);
@@ -794,42 +800,44 @@ function renderInfo() {
   const now = j >= 0 ? TYPE_NAME[liveType[j]] : (liveSw1 & 4 ? "switch" : "nothing plugged in");
   const card = [];
   if (i < 4) {
-    card.push(el("div", { class: "cap" }, "The pedal itself · belongs to the jack"));
-    // 0.9.15: two columns: label | value (a control right next to its value, the switch under it)
-    const pc = P(0x0104), pf = P(0x0105), pi = P(0x0101);
-    const rows = [el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now)];
-    if (pc) rows.push(el("span", {}, "Calibration"), el("span", { class: "row", style: "gap:10px" }, control(pc, j), pf ? control(pf, j) : ""));
-    if (pi) rows.push(el("span", {}, "Pedal reads backwards"), el("span", {}, control(pi, j)));
-    const pr = P(0x0109), ph = P(0x010A), psh = P(0x010B);   // 0.9.27 pedal response + halfway point
+    // 0.9.28: one grid: label | control right next to it | the response picture beside Smoothing + Response; one help box
+    card.push(el("div", { class: "cap", style: "display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px" }, el("span", { style: "flex:1 1 auto" }, "The pedal itself · belongs to the jack"),
+      el("button", { class: "helpbtn", id: "btnPedalHelp", onclick: () => { pedalHelpOpen = !pedalHelpOpen; $("pedalHelp").classList.toggle("hidden", !pedalHelpOpen); } }, "What do these settings do?")));
+    const pc = P(0x0104), pf = P(0x0105), pi = P(0x0101), ps = P(0x0108), pr = P(0x0109), ph = P(0x010A), psh = P(0x010B);
+    const rows = [[el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now)]];
+    if (pc) rows.push([el("span", {}, "Calibration"), el("span", { class: "row", style: "gap:10px" }, control(pc, j), pf ? control(pf, j) : "")]);
+    const narrow = (c) => { const q = c.tagName === "SELECT" ? c : c.querySelector && c.querySelector("select"); if (q) q.classList.add("narrow"); return c; };
+    if (pi) rows.push([el("span", {}, "Pedal reads backwards"), el("span", {}, narrow(control(pi, j)))]);
+    let picRow = -1, pic = null;
+    if (ps) rows.push([el("span", {}, "Smoothing"), el("span", {}, narrow(control(ps, j)))]);
     if (pr) {
       const hv = ph && values[0x010A] ? values[0x010A][j] || 0 : 0, rv = values[0x0109] ? values[0x0109][j] || 0 : 0;
       const rsel = el("select", { id: "selResp", "aria-label": "Pedal response" }, ...pr.labels.map((l, k) => k === 4 && !hv ? null : el("option", { value: k }, k === 4 ? "from halfway point" : l)).filter(Boolean));
       rsel.value = rv;
       rsel.onchange = async () => { values[0x0109][j] = await setValue(pr, j, +rsel.value); renderInfo(); };
-      rows.push(el("span", {}, "Response"), el("span", { class: "row", style: "gap:10px" }, rsel, respSvg(rv, hv),
-        el("button", { class: "helpbtn", id: "btnRespHelp", onclick: () => { respHelpOpen = !respHelpOpen; $("respHelp").classList.toggle("hidden", !respHelpOpen); } }, "What is the response?")));
+      rows.push([el("span", {}, "Response"), el("span", {}, rsel)]);
+      picRow = rows.length - (ps ? 2 : 1); pic = respSvg(rv, hv);
       if (ph) {
         const refreshResp = async () => { values[0x010A][j] = await getValue(ph, j); values[0x0109][j] = await getValue(pr, j); renderInfo(); };
-        rows.push(el("span", {}, "Halfway point"), el("span", { class: "row", style: "gap:10px" }, el("span", { id: "halfNow" }, hv ? `at ${hv} % of the travel` : "not set"),
-          ...(psh ? [el("button", { id: "btnSetHalf", title: "Put the pedal where it feels halfway, then press", onclick: async () => {
-            if (liveType[j] !== 3) { log("Set halfway: plug in an expression pedal first"); return; }
-            await setValue(psh, j, 1); await refreshResp(); log(`PEDAL ${j + 1}: halfway point at ${values[0x010A][j]} % of the travel`); } }, "Set halfway")] : []),
-          ...(hv ? [el("button", { id: "btnClearHalf", onclick: async () => { await setValue(ph, j, 0); await refreshResp(); } }, "Clear")] : [])));
+        rows.push([el("span", { class: "lbl2" }, "Halfway point", el("small", { id: "halfNow" }, hv ? `at ${hv} % of the travel` : "not set")),
+          el("span", { class: "row", style: "gap:6px" },
+            ...(psh ? [el("button", { id: "btnSetHalf", title: "Put the pedal where it feels halfway, then press", onclick: async () => {
+              if (liveType[j] !== 3) { log("Set halfway: plug in an expression pedal first"); return; }
+              await setValue(psh, j, 1); await refreshResp(); log(`PEDAL ${j + 1}: halfway point at ${values[0x010A][j]} % of the travel`); } }, "Set halfway")] : []),
+            ...(hv ? [el("button", { id: "btnClearHalf", onclick: async () => { await setValue(ph, j, 0); await refreshResp(); } }, "Clear")] : []))]);
       }
     }
-    const ps = P(0x0108);                            // 0.9.20: for pedals whose reading wobbles (cheap pots)
-    if (ps) rows.push(el("span", {}, "Smoothing"), el("span", { class: "row", style: "gap:10px" }, control(ps, j),
-      el("button", { class: "helpbtn", id: "btnSmoothHelp", onclick: () => { smoothHelpOpen = !smoothHelpOpen; $("smoothHelp").classList.toggle("hidden", !smoothHelpOpen); } }, "What is smoothing?")));
-    card.push(el("div", { class: "kv3" }, ...rows));
-    if (pr) card.push(el("div", { class: "helpbox" + (respHelpOpen ? "" : " hidden"), id: "respHelp", role: "dialog", "aria-label": "What the response does", style: "margin:8px 0" },
-      el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What the response does"),
-        el("button", { onclick: () => { respHelpOpen = false; $("respHelp").classList.add("hidden"); } }, "Close")),
-      helpText("How the pedal itself reads, for every line and every layer of this jack (the lines' own curves come on top, for the music). Choices:\n- linear: as the pedal reads\n- soft heel: fine control near the heel\n- soft toe: fine control near the toe\n- soft ends: fine at both ends\n- from halfway point: bends the reading so the point where the pedal feels halfway sends the middle value\nThe halfway point fixes pedals with a log pot (many read about 70 % at half travel). To set it:\n- here: put the pedal where it feels halfway, then Set halfway\n- on the box: the last step of Menu › PEDAL › Calibrate (BACK skips it)\nAlso in Menu › PEDAL › Response on the box. Works at full resolution (14-bit), so nothing gets steppy.")));
-    if (ps) card.push(el("div", { class: "helpbox" + (smoothHelpOpen ? "" : " hidden"), id: "smoothHelp", role: "dialog", "aria-label": "What smoothing does", style: "margin:8px 0" },
-      el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What smoothing does"),
-        el("button", { onclick: () => { smoothHelpOpen = false; $("smoothHelp").classList.add("hidden"); } }, "Close")),
-      helpText("For a pedal whose reading wobbles (a worn or cheap pot): when the pedal turns around, the value only follows after a bit more travel, so it doesn't jump back and forth.\n- off: every step is sent (best for good pedals)\n- light: a turn-around needs about 1.2 % of the travel\n- strong: a turn-around needs about 2.4 % of the travel\nMoving on in the same direction still sends every step. Works on continuous CC lines and generator scrub.\nAlso in Menu › PEDAL on the box.")));
-    card.push(el("div", { class: "note" }, "These belong to the pedal, for every line: reads backwards for a pedal that sends its highest value at the heel, response for how it feels. Curve and range for the music are set per line."));
+    const grid = [];
+    rows.forEach(([lb, ct], r) => {
+      lb.style.gridRow = ct.style.gridRow = String(r + 1); lb.style.gridColumn = "1"; ct.style.gridColumn = r === picRow || r === picRow + 1 ? "2" : "2 / span 2";
+      grid.push(lb, ct);
+    });
+    if (pic) grid.push(el("span", { class: "respPic", style: `grid-column:3; grid-row:${picRow + 1} / span ${ps ? 2 : 1}` }, pic));
+    card.push(el("div", { class: "kvp" }, ...grid));
+    card.push(el("div", { class: "helpbox" + (pedalHelpOpen ? "" : " hidden"), id: "pedalHelp", role: "dialog", "aria-label": "What the pedal settings do", style: "margin:8px 0" },
+      el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What the pedal settings do"),
+        el("button", { onclick: () => { pedalHelpOpen = false; $("pedalHelp").classList.add("hidden"); } }, "Close")),
+      helpText("These belong to the pedal in this jack, for every line and every layer (curve and range for the music are set per line, below). Settings:\n- Calibration: the pedal's heel and toe; by hand (Menu › PEDAL › Calibrate) or learned while you play; Forget starts again\n- Pedal reads backwards: for a pedal that sends its highest value at the heel\n- Smoothing: for a pedal whose reading wobbles (a worn or cheap pot): off sends every step; light needs about 1.2 % and strong about 2.4 % of the travel before a turn-around is followed\n- Response: how the pedal itself feels: linear, soft heel (fine near the heel), soft toe (fine near the toe), soft ends, or from halfway point\n- Halfway point: put the pedal where it feels halfway, then Set halfway (or the last step of the box's calibration); that spot then sends the middle value. Fixes pedals with a log pot (many read about 70 % at half travel)\nAlso on the box: Menu › PEDAL (Calibrate, Response, Backwards, Smoothing). The response works at full resolution, so nothing gets steppy.")));
   } else {
     card.push(el("div", { class: "cap" }, "The switch itself · belongs to the jack"));
     card.push(el("div", { class: "kv" }, el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now),
@@ -896,9 +904,9 @@ function renderInputs(force) {
   if (extraRow >= 0 && used.includes(extraRow)) extraRow = -1;
   const rowsShown = [...used, ...(extraRow >= 0 ? [extraRow] : [])].sort((a, b) => a - b);
   const AT_EV = ["up", "down", "zonein", "zoneout"], hasDelay = nb >= 13;
-  const hasOut = hasDelay && P(0x0501) != null;   // 0.9.23: per-line output (firmware with ports)
+  const hasOut = hasDelay && P(0x0501) != null; const hasGlide = hasDelay && fwNum >= 928;   // 0.9.28   // 0.9.23: per-line output (firmware with ports)
   const needAt = !sw && rowsShown.some(k => AT_EV.includes(ev[lineAt(k)[0]]));
-  const head = el("tr", {}, ...["#", "When", "Do", "Number", "Value(s)", ...(cv.length && !sw ? ["Curve"] : []), "Channel", ...(hasOut ? ["Out"] : []), ...(needAt ? ["At"] : []), ...(hasDelay ? ["Delay ms"] : [])].map(h => el("th", { title: h === "Delay ms" ? "Wait this long (ms) before the line sends" : h === "Number" ? "CC number, note number or program" : h === "Out" ? "Where the line sends: as the routing of the pedals, or one port only" : "" }, h)));
+  const head = el("tr", {}, ...["#", "When", "Do", "Number", "Value(s)", ...(cv.length && !sw ? ["Curve"] : []), "Channel", ...(hasOut ? ["Out"] : []), ...(needAt ? ["At"] : []), ...(hasDelay ? ["Delay ms"] : []), ...(hasGlide ? ["Glide"] : [])].map(h => el("th", { title: h === "Glide" ? "The value moves to its new value over this time instead of jumping" : h === "Delay ms" ? "Wait this long (ms) before the line sends" : h === "Number" ? "CC number, note number or program" : h === "Out" ? "Where the line sends: as the routing of the pedals, or one port only" : "" }, h)));
   const rows = [head];
   rowsShown.forEach((k, pos) => {
     const idx = lineInput * 8 + k, v = lineAt(k);
@@ -919,7 +927,11 @@ function renderInputs(force) {
     const isPb = acName === "pitchbend", isCc14 = acName === "cc14", isNrpn = acName === "nrpn";   // 0.9.27
     const cc = num(v[2], 0, isCc14 ? 31 : 127, anyNote ? "Note number" : isPc ? "Program" : isCc14 ? "CC number (0-31)" : "CC number"), a = num(v[3], 0, 127, isNote || isNoteOn ? "Velocity" : isPb ? "Depth" : "First value"),
       b = num(v[4], 0, 127, isNote ? "Length (x 10 ms)" : "Second value"), at = num(v[6], 0, 127, isZone ? "Zone from" : "At value"), hi = num(v[10] ?? 127, 0, 127, "Zone to");
-    const dMs = v.length >= 13 ? ((v[11] & 0x7F) | ((v[12] & 0x7F) << 7)) * 10 : 0;
+    const dMs = v.length >= 13 ? ((v[11] & 0x7F) | ((v[12] & (hasGlide ? 0x03 : 0x7F)) << 7)) * 10 : 0;
+    const gIdx = hasGlide ? (v[12] >> 2) & 15 : 0, gSmooth = hasGlide ? (v[12] >> 6) & 1 : 0;   // 0.9.28 glide
+    const glSel = el("select", { class: "gl", "aria-label": "Glide time" }, ...GLIDE_MS.map((m, q) => el("option", { value: q }, q ? (m >= 1000 ? `${m / 1000} s` : `${m} ms`) : "off"))); glSel.value = gIdx; glSel.style.width = "5.2em";
+    const glShape = el("select", { class: "gl", "aria-label": "Glide shape" }, el("option", { value: 0 }, "even"), el("option", { value: 1 }, "smooth")); glShape.value = gSmooth; glShape.style.width = "5.6em";
+    glSel.title = "glide: the value moves to its new value over this time (off = jumps)"; glShape.title = "even: steady speed · smooth: fast start, slow end";
     const delay = el("input", { type: "number", min: 0, max: 5000, step: 10, value: dMs, "aria-label": "Delay (ms)", title: "delay in ms (0-5000, steps of 10)" }); delay.style.width = "3.8em";
     at.style.width = hi.style.width = "3em";
     if (isNote) { a.title = "velocity"; b.title = "length × 10 ms (0 = 200 ms); not used on held"; cc.title = "note number (60 = middle C)"; }
@@ -942,7 +954,8 @@ function renderInputs(force) {
     const sep = isNote ? "len" : evName === "cont" ? "→" : acName === "ccpulse" ? "then" : "/";
     const save = async (fresh) => {
       const ds = Math.max(0, Math.min(500, Math.round((+delay.value || 0) / 10)));
-      let nv = [+evSel.value, +acSel.value || 1, +cc.value | 0, +a.value | 0, +b.value | 0, +ch.value, +at.value | 0, +outSel.value | 0, +cvSel.value | 0, +steps.value | 0, +hi.value | 0, ds & 0x7F, ds >> 7];
+      const gbits = hasGlide ? ((+glSel.value & 15) << 2) | (+glShape.value ? 0x40 : 0) : 0;
+      let nv = [+evSel.value, +acSel.value || 1, +cc.value | 0, +a.value | 0, +b.value | 0, +ch.value, +at.value | 0, +outSel.value | 0, +cvSel.value | 0, +steps.value | 0, +hi.value | 0, ds & 0x7F, (ds >> 7) | gbits];
       if (fresh && nv[0] && !v[0]) {            // a new line: sensible values to start from
         const name = ev[nv[0]], z = name === "zonein" || name === "zoneout";
         nv = [nv[0], 1, (sw ? (lineInput < 12 ? 38 + lineInput : 28 + lineInput) : 21 + lineInput), name === "cont" ? 0 : 127, name === "cont" ? 127 : 0, 0, z ? 40 : 64, 0, 0, 8, z ? 90 : 127, 0, 0];
@@ -953,7 +966,9 @@ function renderInputs(force) {
       if (toCont !== wasCont && ac[nv[1]] === "generator" && acName === "generator") { nv[3] = toCont ? 9 : 2; nv[4] = toCont ? 1 : 0; }   // scrub <-> start / stop
       if (toCont && !wasCont && ac[nv[1]] === "clock" && acName === "clock") { nv[2] = 5; nv[3] = 60; nv[6] = 0; nv[4] = 180 & 127; nv[10] = 180 >> 7; }   // set tempo 60 -> 180
       if (ac[nv[1]] === "layer" && acName !== "layer") nv[2] = 8;   // a new "Layer" line: next layer
-      if (ac[nv[1]] === "pitchbend" && acName !== "pitchbend") { nv[2] = 0; nv[3] = ev[nv[0]] === "cont" ? 127 : 64; }   // 0.9.27: bend up
+      if (ac[nv[1]] === "pitchbend" && acName !== "pitchbend") { nv[2] = 0; nv[3] = ev[nv[0]] === "cont" ? 127 : 64; nv[4] = ev[nv[0]] === "cont" ? 5 : 0; }   // 0.9.27: bend up (0.9.28: dead zone 5 %)
+      if (ac[nv[1]] === "pitchbend" && ev[nv[0]] !== "cont" && nv[2] > 1) nv[2] = nv[2] === 4 ? 1 : 0;   // a switch: up or down only
+      if (!GLIDE_AC.includes(ac[nv[1]])) nv[12] &= 0x03;
       if (ac[nv[1]] === "cc14" && nv[2] > 31) nv[2] = 1;
       if (ac[nv[1]] === "nrpn" && acName !== "nrpn") nv[6] = 0;
       if (ac[nv[1]] === "realtime" && acName !== "realtime") nv[2] = 3;   // a new real-time line: start / stop
@@ -997,11 +1012,13 @@ function renderInputs(force) {
     gmul.onchange = () => { b.value = gmul.value; save(false); };   // 0.9.18: scrub x1-x8 (line b)
     if (isGen) vals.replaceChildren(gmode, ...(v[3] === 9 ? [gmul] : []));
     // 0.9.27: pitch bend shape (num), NRPN number 0-16383 (num = LSB, the value field = MSB)
-    const pbsel = el("select", { class: "ac", "aria-label": "Bend shape" }, ...[[0, "up"], [1, "down"], [2, "both ways"]].map(([q, t]) => el("option", { value: q }, t))); pbsel.value = Math.min(v[2], 2); pbsel.disabled = empty;
+    const pbCont = evName === "cont";   // 0.9.28: on a switch only up / down
+    const pbsel = el("select", { class: "ac", "aria-label": "Bend shape" }, ...(pbCont ? [[0, "up"], [1, "down"], [2, "both ways"], [3, "up, from the heel"], [4, "down, from the heel"]] : [[0, "up"], [1, "down"]]).map(([q, t]) => el("option", { value: q }, t))); pbsel.value = Math.min(v[2], pbCont ? 4 : 1); pbsel.disabled = empty;
     pbsel.onchange = () => { cc.value = pbsel.value; save(false); };
     const pnum = num((v[2] & 127) | ((v[6] & 127) << 7), 0, 16383, "NRPN number"); pnum.style.width = "4.6em"; pnum.disabled = empty; pnum.title = "NRPN parameter number 0-16383 (MSB × 128 + LSB)";
     pnum.onchange = () => { const x = Math.max(0, Math.min(16383, +pnum.value | 0)); cc.value = x & 127; at.value = x >> 7; save(false); };
-    if (isPb) vals.replaceChildren(el("span", { class: "hint" }, "depth "), a);
+    if (isPb) { b.max = 25; b.setAttribute("aria-label", "Dead zone"); b.title = "dead zone around the middle, % of the travel (0-25)"; b.style.width = "3.2em";
+      vals.replaceChildren(el("span", { class: "hint" }, "depth "), a, ...(pbCont && v[2] === 2 ? [el("span", { class: "hint" }, " dead zone "), b, el("span", { class: "hint" }, "%")] : [])); }
     const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isRt ? [rmode] : isGen ? [gsel] : isPb ? [pbsel] : isNrpn ? [pnum] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
     const tds = [el("td", { class: "hint" }, String(pos + 1)), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), ccTd, vals];
     if (cv.length && !sw) tds.push(el("td", { style: "white-space:nowrap" }, ...(evName === "cont" ? [cvSel, ...(cv[v[8]] === "steps" ? [" ", steps] : [])] : [])));
@@ -1009,6 +1026,7 @@ function renderInputs(force) {
     if (hasOut) tds.push(el("td", {}, isAll && !isRt ? "" : outSel));
     if (needAt) tds.push(el("td", { style: "white-space:nowrap" }, ...(isZone ? [at, " ", el("span", { class: "hint" }, "–"), " ", hi] : (evName === "up" || evName === "down") ? [at] : [])));
     if (hasDelay) tds.push(el("td", {}, delay));
+    if (hasGlide) { for (const f of [glSel, glShape]) f.disabled = empty; tds.push(el("td", {}, GLIDE_AC.includes(acName) ? el("span", { class: "row", style: "gap:4px; flex-wrap:nowrap" }, glSel, ...(gIdx ? [glShape] : [])) : el("span", { class: "hint" }, "—"))); glSel.onchange = glShape.onchange = () => save(false); }
     rows.push(el("tr", { "data-line": k }, ...tds));
   });
   if (rowsShown.length === 0) rows.push(el("tr", {}, el("td", { colspan: 10, class: "hint" }, "No lines: this input sends nothing. Add one, or start from a template.")));
@@ -1029,6 +1047,7 @@ function renderInputs(force) {
     el("div", { class: "hrow" }, el("b", {}, "Number"), helpText("The CC number, note number or program, 0-127. Each input starts with its own CC:\n- PEDAL 1-4: 21-24\n- switches: 40-49\n- templates' extra lines: 102-119")),
     el("div", { class: "hrow" }, el("b", {}, "Delay"), el("span", {}, "Waits this long before the line sends (0-5000 ms, steps of 10). For a held line both the on and the off wait. Lines on the same event can be spread out in time this way.")),
     el("div", { class: "hrow" }, el("b", {}, "Channel"), helpText("- global: the channel set in MIDI (and Menu › MIDI on the box)\n- 1-16: for this line only")),
+    ...(fwNum >= 928 ? [el("div", { class: "hrow" }, el("b", {}, "Glide"), helpText("The line's value moves to its new value over a time instead of jumping: slow swells from a quick foot, a fade on a switch, a bend that slides. Choices:\n- off: jumps (as before)\n- 20 ms … 8 s: the time for the whole range (0 → 127, or a full bend); a smaller change is quicker\n- even: a steady speed\n- smooth: fast start, slow end (sounds natural on filters)\nFor CC, CC toggle, CC 14-bit, NRPN and pitch bend. A held switch glides both ways (press and release). Send all states sends at once, without glide."))] : []),
     ...(hasOut ? [el("div", { class: "hrow" }, el("b", {}, "Out"), helpText("Where the line's messages go:\n- routing: where MIDI › Routing sends the pedals and switches\n- one port (USB 1-4, Net 1-4, TRS OUT): only there, whatever the routing\nGenerators, layers, the internal clock and send all states have no Out of their own: generators follow the routing, send all states uses each line's Out."))] : []),
     el("div", { class: "hrow" }, el("b", {}, "More actions"), helpText("Coming later:\n- keystrokes\n- SysEx\n- transport (MMC)")));
 }
