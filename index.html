@@ -243,7 +243,7 @@
     <section data-sec="backup">
       <h2>Backup & updates</h2>
       <div class="grid">
-        <div class="card"><b>Backup / restore</b><div class="hint" style="margin:4px 0 8px">Every setting incl. calibrations, names and lines to a .sett file, and back (restoring saves at once).</div>
+        <div class="card"><b>Backup / restore</b><div class="hint" style="margin:4px 0 8px">Every setting incl. calibrations, names, lines, layers, curves and generators to a .sett file, and back (restoring saves at once). Backups from firmware before 0.9.33 don't fit newer firmware.</div>
           <div class="row"><button id="btnBackup">Back up to a file</button><button id="btnRestore">Restore from a file…</button><input type="file" id="fileRestore" accept=".sett" class="hidden"></div></div>
         <div class="card"><b>Firmware update</b><div class="hint" style="margin:4px 0 8px">Reboot into update mode, then copy the .uf2 onto the drive that appears.</div><button id="btnBoot">Firmware update…</button></div>
         <div class="card"><b>Connection</b><div class="hint" style="margin:4px 0 8px">Talk to the box over another MIDI port, e.g. the network session instead of USB.</div><button id="btnPorts">Use another MIDI port…</button></div>
@@ -1185,7 +1185,7 @@ function renderInputs(force) {
     ...(fwNum >= 928 ? [el("div", { class: "hrow" }, el("b", {}, "Glide"), helpText("The line's value moves to its new value over a time instead of jumping: slow swells from a quick foot, a fade on a switch, a bend that slides. Choices:\n- off: jumps (as before)\n- 20 ms … 8 s: the time for the whole range (0 → 127, or a full bend); a smaller change is quicker\n- even: a steady speed\n- smooth: fast start, slow end (sounds natural on filters)\nFor CC, CC toggle, CC 14-bit, NRPN and pitch bend. A held switch glides both ways (press and release). Send all states sends at once, without glide."))] : []),
     ...(hasOut ? [el("div", { class: "hrow" }, el("b", {}, "Out"), helpText("Where the line's messages go:\n- routing: where MIDI › Routing sends the pedals and switches\n- one port (USB 1-4, Net 1-4, TRS OUT): only there, whatever the routing\nGenerators, layers, the internal clock and send all states have no Out of their own: generators follow the routing, send all states uses each line's Out."))] : []),
     ...(cv.length ? [el("div", { class: "hrow" }, el("b", {}, "Curve"), helpText("Only on a pedal's continuous line: how the travel turns into the value between a and b. Choices:\n- linear: evenly\n- soft heel / soft toe / soft ends / soft middle: finer at that part of the travel\n- steps…: 2-32 fixed values\n" + (cv.some(n => /^c\d$/.test(n)) ? "- your curves C1-C" + cv.filter(n => /^c\d$/.test(n)).length + ": drawn by hand in the section Curves\n" : "") + "The pedal box above (Response, Dead zones) shapes the pedal itself for every line; the curve here is per line."))] : []),
-    el("div", { class: "hrow" }, el("b", {}, "Output & timing"), helpText("The button at the end of a line opens its details: channel, out, glide and delay. Closed, it shows a summary.")),
+    el("div", { class: "hrow" }, el("b", {}, "Output & timing"), helpText("The button at the end of a line opens its details (closed, it shows a summary):\n- Channel: global (the box's channel, MIDI card) or 1-16\n- Out: routing (where MIDI › Routing sends pedals / switches) or one port only: USB 1-4, network 1-4, TRS OUT\n- Glide: off, or 20 ms - 8 s, even or smooth: the value moves to its new value instead of jumping (CC, CC toggle, CC 14-bit, NRPN, pitch bend)\n- Delay: 0-5 s before the line sends; a held line delays both its on and its off\nWhat an action doesn't use is left out: a key goes to the USB keyboard only, MMC and song messages have no channel.")),
     el("div", { class: "hrow" }, el("b", {}, "More actions"), helpText("Coming later:\n- SysEx (your own bytes)\n- toggle groups")));
 }
 $("btnHelp").onclick = () => { $("evHelp").classList.toggle("hidden"); $("acHelp").classList.add("hidden"); };
@@ -1445,8 +1445,10 @@ function renderGens() {
     el("span", { class: "hint" }, `· ${genSendText(g)}`)));
   parts.push(el("p", { class: "hint", style: "margin:8px 0 0" }, users.length ? `Used by (layer shown): ${users.join(" · ")}` : `No line uses G${g + 1} yet: add a line with the action "Generator" in Inputs & lines.`));
   parts.push(el("p", { class: "hint", style: "margin:6px 0 0" }, "Smooth: a new value every 10 ms, only changes are sent. Steps: the cycle in even steps; a \"step\" line moves one step (smooth: an eighth of a cycle). Clock: the tempo of MIDI › Clock (internal or followed); synced generators start again from their start point when the clock starts. Also in Menu › Generators on the box (start / stop)."));
-  const hb = el("div", { class: "row", style: "justify-content:flex-end; margin:-4px 0 8px" }, el("button", { class: "helpbtn", onclick: () => { genHelpOpen = !genHelpOpen; $("genHelp").classList.toggle("hidden", !genHelpOpen); } }, "What do the types, shapes and orders mean?"));
-  parts.splice(1, 0, hb, genHelp());
+  // 0.9.33: the help button on the same line as the G1-G4 tabs
+  const hbtn = el("button", { class: "helpbtn", id: "btnGenHelp", onclick: () => { genHelpOpen = !genHelpOpen; $("genHelp").classList.toggle("hidden", !genHelpOpen); } }, "What do the types, shapes and orders mean?");
+  tabs.style.marginBottom = "0";
+  parts.splice(parts.indexOf(tabs), 1, el("div", { class: "row", style: "justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px" }, tabs, hbtn), genHelp());
   ui.replaceChildren(el("div", { class: "card" }, ...parts));
 }
 // 0.9.16: what the types, shapes and orders mean (linked from the Shape / Order field)
@@ -1627,6 +1629,7 @@ $("fileRestore").onchange = async ev => {
     const j = JSON.parse(await f.text());
     if (j.format !== "sett-settings") throw new Error("not a Sett backup file");
     const bytes = [...atob(j.record)].map(c => c.charCodeAt(0));
+    if (fwNum >= 933 && bytes.length !== 12288) throw new Error("This backup was made with firmware older than 0.9.33 (another settings layout): the box can't read it. Set the box up again, or restore it with that older firmware.");   // 0.9.33: box + setup records
     if (!confirm(`Restore the backup from ${j.date ? j.date.slice(0, 10) : "?"} onto the box? All current settings are replaced.`)) return;
     const BLOCK = 112, tot = Math.ceil(bytes.length / BLOCK);
     for (let b = 0; b < tot; b++) {
