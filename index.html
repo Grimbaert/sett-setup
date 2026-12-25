@@ -160,6 +160,7 @@
         <div class="card"><div class="cap">Name</div><div id="inName"></div><div class="note">Shown big in the stage view and on the main page (first 6 characters). Up to 10 characters.</div></div>
         <div class="card" id="inInfo"></div>
       </div>
+      <div class="helpbox hidden" id="pedalHelp" role="dialog" aria-label="What the pedal settings do" style="margin:-4px 0 16px"></div>
       <div class="linesbox">
         <div class="head">
           <h3 id="linesTitle" style="margin:0">Lines</h3>
@@ -191,7 +192,8 @@
     </section>
 
     <section data-sec="layers">
-      <h2>Layers</h2>
+      <div class="row" style="justify-content:space-between; align-items:center"><h2>Layers</h2><button class="helpbtn" id="btnLayersHelp">How do layers work?</button></div>
+      <div class="helpbox hidden" id="layersHelp" role="dialog" aria-label="How layers work" style="margin:0 0 8px"></div>
       <p class="lead">Up to 8 sets of lines. A line with the action "Layer" switches while you play. A layer is based on another: every input you don't change there takes its lines from the base, switch states too. The layer you pick here (or at the top) is the one the box plays and the one you edit.</p>
       <p class="hint hidden" id="layersSoon">This box's firmware has no layers yet (0.9.2 or newer): <a href="https://grimbaert.github.io/sett-setup/demo/">see them in the demo</a>.</p>
       <div id="layersUi"></div>
@@ -205,7 +207,8 @@
 
     <section data-sec="midi" style="background:transparent; border:0; padding:0">   <!-- 0.9.26: one card per part, as in Settings -->
       <div style="display:flex; flex-direction:column; gap:16px">
-        <section><h2>MIDI</h2><div id="midiTop"></div></section>
+        <section><div class="row" style="justify-content:space-between; align-items:center"><h2>MIDI</h2><button class="helpbtn" id="btnMidiHelp">How do ports and routing work?</button></div><div id="midiTop"></div>
+          <div class="helpbox hidden" id="midiHelp" role="dialog" aria-label="How ports and routing work" style="margin:8px 0 0"></div></section>
         <section><h2>Port names</h2>
           <p class="hint" style="margin:0 0 8px">How the ports show up on the computer. "#" = the box ID. USB names change when the box connects again (unplug it, or change USB power); network names at the next power-up. Routing decides what each port carries.</p>
           <div style="overflow-x:auto"><table id="portNames"></table></div></section>
@@ -227,22 +230,24 @@
 
     <section data-sec="settings" style="background:transparent; border:0; padding:0">
       <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:16px">
-        <section><div class="row" style="justify-content:space-between; align-items:center"><h2>Display</h2><button class="helpbtn" id="btnDispHelp">What do these settings do?</button></div><div id="setDisplay"></div>
-          <div class="helpbox hidden" id="dispHelp" role="dialog" aria-label="What the display settings do" style="margin:8px 0"></div></section>
-        <section><h2>Box</h2><div id="setBox"></div><div class="hint" id="info" style="margin-top:6px"></div></section>
-        <section><h2>Network</h2><div id="setNet"></div><div class="hint" style="margin-top:6px">The network needs USB power "auto" or "full". Session names: MIDI › Port names.</div></section>
+        <section><div class="row" style="justify-content:space-between; align-items:center"><h2>Display</h2><button class="helpbtn" id="btnDispHelp">What do these settings do?</button></div><div id="setDisplay"></div></section>
+        <section><div class="row" style="justify-content:space-between; align-items:center"><h2>Box</h2><button class="helpbtn" id="btnBoxHelp">What do these settings do?</button></div><div id="setBox"></div><div class="hint" id="info" style="margin-top:6px"></div></section>
+        <section><div class="row" style="justify-content:space-between; align-items:center"><h2>Network</h2><button class="helpbtn" id="btnNetHelp">What do these settings do?</button></div><div id="setNet"></div><div class="hint" style="margin-top:6px">The network needs USB power "auto" or "full". Session names: MIDI › Port names.</div></section>
         <section id="otherBox" class="hidden"><h2>More settings</h2><p class="hint">Settings this page doesn't know yet (newer firmware), as the box describes them.</p><div id="other"></div></section>
       </div>
+      <div class="helpbox hidden" id="dispHelp" role="dialog" aria-label="What the display settings do" style="margin:16px 0 0"></div>
+      <div class="helpbox hidden" id="boxHelp" role="dialog" aria-label="What the box settings do" style="margin:16px 0 0"></div>
+      <div class="helpbox hidden" id="netHelp" role="dialog" aria-label="What the network settings do" style="margin:16px 0 0"></div>
     </section>
 
     <section data-sec="backup">
-      <h2>Profiles, backup, firmware</h2>
+      <h2>Backup & updates</h2>
       <div class="grid">
         <div class="card"><b>Backup / restore</b><div class="hint" style="margin:4px 0 8px">Every setting incl. calibrations, names and lines to a .sett file, and back (restoring saves at once).</div>
           <div class="row"><button id="btnBackup">Back up to a file</button><button id="btnRestore">Restore from a file…</button><input type="file" id="fileRestore" accept=".sett" class="hidden"></div></div>
         <div class="card"><b>Firmware update</b><div class="hint" style="margin:4px 0 8px">Reboot into update mode, then copy the .uf2 onto the drive that appears.</div><button id="btnBoot">Firmware update…</button></div>
         <div class="card"><b>Connection</b><div class="hint" style="margin:4px 0 8px">Talk to the box over another MIDI port, e.g. the network session instead of USB.</div><button id="btnPorts">Use another MIDI port…</button></div>
-        <div class="card"><b>Reset</b><div class="hint" style="margin:4px 0 8px">All settings back to the defaults: names, calibrations, lines, routing, display, network.</div><button id="btnReset" class="danger">Reset all settings…</button></div>
+        <div class="card"><b>Factory reset</b><div class="hint" style="margin:4px 0 8px">All settings back to the defaults: names, calibrations, lines, layers, curves, generators, routing, display, network. The same as Menu › Settings &amp; info › Reset all settings on the box, or holding BACK + ENTER at power-up.</div><button id="btnReset" class="danger">Factory reset…</button></div>
         <div class="card soonbox"><b>Profiles <span class="tag t-later">later</span></b><div class="hint" style="margin-top:4px">Whole setups ("Ableton", "Logic", "Page turner") to switch between, export and share.</div></div>
       </div>
       <h3 style="margin-top:16px">Log</h3>
@@ -442,8 +447,8 @@ function control(p, i, onchange) {
 const DEFAULT_LABEL = ["PEDAL 1","PEDAL 2","PEDAL 3","PEDAL 4","P1 TIP","P1 RING","P2 TIP","P2 RING","P3 TIP","P3 RING","P4 TIP","P4 RING","SW1 TIP","SW1 RING"];
 const TYPE_NAME = ["nothing plugged in", "settling…", "switch pedal", "expression pedal"];
 // sections as in the demo (web/demo); greyed ones come with a later firmware
-const NAV = [["live", "Pedals now", ""], ["inputs", "Inputs & lines", ""], ["layers", "Layers", "0.9"], ["gens", "Generators", "0.9"],
-             ["midi", "MIDI, ports & routing", ""], ["curves", "Curves", "0.9"], ["settings", "Settings & network", ""], ["backup", "Profiles & backup", ""]];
+const NAV = [["live", "Pedals now", ""], ["inputs", "Inputs & lines", ""], ["layers", "Layers", "0.9"], ["curves", "Curves", "0.9"], ["gens", "Generators", "0.9"],
+             ["midi", "MIDI, ports & routing", ""], ["settings", "Settings & network", ""], ["backup", "Backup & updates", ""]];   // 0.9.32: Roel's order
 let section = "live";
 let lineInput = 0;          // input shown in Inputs (0-3 PEDAL n expression, 4-11 PEDAL tip / ring as switch, 12-13 SW 1)
 let liveType = [0, 0, 0, 0], liveSw1 = 0;
@@ -476,12 +481,13 @@ const portShown = name => nPorts() === 4 || !PORT34.has(name);
 function render() {
   renderNav();
   renderLayerPick(); renderLayers(); renderGens(); renderCurves();
+  wireHelp("btnMidiHelp", "midiHelp", "How ports and routing work", MIDI_HELP); wireHelp("btnLayersHelp", "layersHelp", "How layers work", LAYERS_HELP);
   renderInputs();
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
   const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
-    0x0108, 0x0109, 0x010A, 0x010B, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814, 0x0900, 0x0901, 0x0902, 0x0903, 0x0904, 0x0905, 0x0906, 0x0907, 0x0910, 0x0911]);   // 0.9.31: curves (own section)   // 0.9.16: generators (own section)
-  const LABEL = { 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages", 0x0016: "Clock messages", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
+    0x0108, 0x0109, 0x010A, 0x010B, 0x010C, 0x010D, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814, 0x0900, 0x0901, 0x0902, 0x0903, 0x0904, 0x0905, 0x0906, 0x0907, 0x0910, 0x0911]);   // 0.9.31: curves (own section)   // 0.9.16: generators (own section)
+  const LABEL = { 0x0021: "Keyboard layout", 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages", 0x0016: "Clock messages", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
   for (const p of params) {
     if (known.has(p.id)) continue;
@@ -492,17 +498,27 @@ function render() {
         const now = await setValue(p, 0, want); ks.value = now; if (now === want) { setUnsaved(false); waitForRestart(nPorts(), want ? "with the keyboard" : "without the keyboard"); } };
       box.push(field("USB keyboard (Key lines)", ks)); continue;
     }
-    const to = p.id >= 0x0010 && p.id < 0x0020 ? disp : (p.id < 0x0010 || p.id === 0x0402 || p.id === 0x0404) ? box : p.id >= 0x1100 && p.id < 0x1200 ? net : oth;
+    const to = p.id >= 0x0010 && p.id < 0x0020 ? disp : (p.id < 0x0010 || p.id === 0x0402 || p.id === 0x0404 || p.id === 0x0021) ? box : p.id >= 0x1100 && p.id < 0x1200 ? net : oth;
     const lab = LABEL[p.id] || cap(p.help);
     if (p.count === 1) to.push(field(lab, control(p, 0)));
     else for (let i = 0; i < p.count; i++) to.push(field(`${lab} ${p.idx[i] || i + 1}`, control(p, i)));
   }
-  box.sort((a, b) => (a.textContent.startsWith("USB") ? -1 : 0) - (b.textContent.startsWith("USB") ? -1 : 0));
+  const boxRank = f => { const t = f.textContent; return t.startsWith("USB power") ? 0 : t.startsWith("USB keyboard") ? 1 : t.startsWith("Keyboard layout") ? 2 : 3; };   // 0.9.32
+  box.sort((a, b) => boxRank(a) - boxRank(b));
   // 0.9.30: the display settings explained in one help box (long labels made the card messy)
   $("dispHelp").replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What the display settings do"),
       el("button", { onclick: () => $("dispHelp").classList.add("hidden") }, "Close")),
     helpText("The box's screen and buttons. Settings:\n- Flip display: for a box standing upside down; the screen turns and UP / DOWN swap\n- Stage view: a big screen for a moment when you play: off, clear (the value or ON / OFF big) or detailed (also what was sent)\n- Screen off after: the screen goes dark after this time without buttons; a button wakes it\n- Brightness: low, medium or high\n- Layer messages: the layer letter and name on a change: off, screen on (only while the screen is lit) or always (also on a dark screen, for a moment, then dark again)\n- Clock messages: start, stop and the tempo, with the same three choices\n- Start page: the page the box shows after power-up: main or performance\nThe screen is never woken by a message; changing layers or the clock works either way."));
-  $("btnDispHelp").onclick = () => $("dispHelp").classList.toggle("hidden");
+  const oneHelp = id => { for (const h of ["dispHelp", "boxHelp", "netHelp"]) $(h).classList.toggle("hidden", h !== id || !$(h).classList.contains("hidden")); };
+  $("btnDispHelp").onclick = () => oneHelp("dispHelp");
+  $("boxHelp").replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What the box settings do"),
+      el("button", { onclick: () => $("boxHelp").classList.add("hidden") }, "Close")),
+    helpText("How the box behaves on USB and when you play. Settings:\n- USB power: auto (the box asks the computer for full power and falls back when it gets less), full (always full: needed for the network and the extension port) or hub (low power, for an iPad or a weak hub); the box reconnects when you change it\n- USB keyboard: the box is also a USB keyboard, for lines with the action \"Key\"; off = MIDI only (the box saves and restarts)\n- Keyboard layout: the layout your computer uses (QWERTY, AZERTY Belgium / France, QWERTZ), so the key names on the page and the box match what gets typed\n- Long press after: how long a press has to be to count as a long press (the events \"long press\" and \"long-press release\")\n- Pedal stopped after: how long a pedal has to be still before \"stops moving\" fires\n- Device number: tells several boxes apart for this page (0 for a single box)\nThe MIDI channel, ports and panic are in MIDI, ports & routing."));
+  $("btnBoxHelp").onclick = () => oneHelp("boxHelp");
+  $("netHelp").replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What the network settings do"),
+      el("button", { onclick: () => $("netHelp").classList.add("hidden") }, "Close")),
+    helpText("MIDI over Ethernet (RTP-MIDI, also called Apple network MIDI): the box shows up as network sessions, 2 or 4 like the USB ports. Settings:\n- Network: on or off; on needs USB power auto or full\n- Reconnect: the box invites the last computer that was connected again after a restart, so you don't have to click Connect each time\nOn a Mac: Audio MIDI Setup › MIDI Studio › Network, pick the box's session and click Connect. On Windows: rtpMIDI (Tobias Erichsen). The box gets its address by DHCP, or picks one itself (169.254.x.x) when there is no router. Session names: MIDI › Port names; what goes where: MIDI › Routing."));
+  $("btnNetHelp").onclick = () => oneHelp("netHelp");
   $("setDisplay").replaceChildren(...disp); $("setBox").replaceChildren(...box); $("setNet").replaceChildren(...net);
   $("other").replaceChildren(...oth); $("otherBox").classList.toggle("hidden", !oth.length);
   // live
@@ -739,13 +755,13 @@ const AC_DOC = {
        "Choices:\n- start\n- stop\n- continue\n- start / stop: each press the other one\nIt goes where the pedals' routing sends pedal messages, whatever the clock setting: for gear or software that listens to start / stop, also while the box follows another clock.",
        "Example:\n- SW1 ring: press → MIDI real-time start / stop"],
   key: ["Types a key on the computer: the box is also a USB keyboard (no driver needed). Pick the key and any of Ctrl, Shift, Alt (Option on a Mac) and Cmd (the Windows key on a PC).",
-       "What it does per event:\n- one-time event (press, tap release, long press …): taps the key once\n- held: on / off: the key stays down while the switch is down, so the computer repeats it like a held key\nThe key goes over USB only, not to the MIDI ports or the network. The keyboard can be switched off in Settings › Box (the box then shows up as MIDI only). A Mac may ask once to identify the keyboard: close that window. Not for \"continuous\".",
+       "What it does per event:\n- one-time event (press, tap release, long press …): taps the key once\n- held: on / off: the key stays down while the switch is down, so the computer repeats it like a held key\nThe key goes over USB only, not to the MIDI ports or the network. The keyboard can be switched off in Settings › Box (the box then shows up as MIDI only).\nThe box sends the key's place on the keyboard; the computer's layout decides the character. Set Settings › Box › Keyboard layout to the computer's layout (e.g. AZERTY Belgium) and the key list shows what each key types. On AZERTY the number keys type & é \" … : add Shift for the digit. A Mac may ask once to identify the keyboard: close that window. Not for \"continuous\".",
        "Examples:\n- page turner: press → Right on one switch, press → Left on the other\n- record in a DAW: press → R; undo: long press → Cmd + Z\n- a free key for any app: press → F13"],
   mmc: ["Sends an MMC command (MIDI Machine Control, a short SysEx) to all devices: for recorders and DAWs that listen to MMC.",
-       "Choices:\n- play\n- stop\n- play / stop: each press the other one\n- pause\n- record (punch in)\n- record off (punch out)\n- rewind\n- fast forward\nIt goes where the pedals' routing sends pedal messages (or the line's own out). In the DAW, switch on MMC input for the box's port. Not for \"continuous\".",
+       "Choices:\n- play\n- stop\n- play / stop: each press the other one\n- pause\n- record (punch in)\n- record off (punch out)\n- rewind\n- fast forward\nIt goes where the pedals' routing sends pedal messages (or the line's own out). In the DAW, switch on MMC input for the box's port. Not for \"continuous\".\nIn the common DAWs (check your version's manual):\n- Ableton Live: does not follow MMC by itself (only with a Max for Live device or a remote script). Use a CC line mapped to Live's play / stop / record buttons, or a Key line (Space = play / stop)\n- Logic Pro: Project Settings › Synchronization › MIDI › Listen to MMC Input (play, stop, record …)\n- Reaper: should follow MMC when the port is enabled for control messages (Preferences › MIDI devices)\n- Hardware recorders and many sequencers: MMC is what they are made for",
        "Example:\n- SW1 tip: press → MMC play / stop; SW1 ring: press → MMC record"],
   songpos: ["Sends a song position: the sequencer or DAW jumps to that bar.",
-       "Bar 0 or 1 is the start; bars count in 4/4 (16 sixteenths). Up to bar 1024. Many DAWs only follow it when they are set to receive MIDI song position (often together with MIDI clock). Not for \"continuous\".",
+       "Bar 0 or 1 is the start; bars count in 4/4 (16 sixteenths). Up to bar 1024. Many DAWs only follow it when they are set to receive MIDI song position (often together with MIDI clock). Not for \"continuous\".\nIn the common DAWs:\n- Ableton Live: follows the song position only while it syncs to an external MIDI clock (Sync on for the box's port); the box can be that clock (MIDI › Clock)\n- Logic Pro: cannot follow MIDI clock, so it ignores song position\n- Reaper: follows it when synced to MIDI clock\n- Hardware sequencers and drum machines: usually yes",
        "Examples:\n- back to the start: long press → Song position bar 1\n- to the chorus: press → Song position bar 33"],
   songsel: ["Sends a song select: the sequencer or drum machine picks song 0-127.",
        "For hardware sequencers and drum machines that store songs; most DAWs ignore it. Not for \"continuous\".",
@@ -769,7 +785,26 @@ const KEY_GROUPS = (() => {
     ["Number pad", [...[...Array(9)].map((_, i) => [0x59 + i, `pad ${i + 1}`]), [0x62, "pad 0"], [0x63, "pad ."], [0x58, "pad Enter"], [0x57, "pad +"], [0x56, "pad -"], [0x55, "pad *"], [0x54, "pad /"]]],
     ["Other", [[0x46, "Print screen"], [0x47, "Scroll lock"], [0x48, "Pause"], [0x39, "Caps lock"], [0x53, "Num lock"], [0, "(modifiers only)"]]]];
 })();
-const KEY_NAME = Object.fromEntries(KEY_GROUPS.flatMap(([, ks]) => ks));
+const KEY_NAME_QW = Object.fromEntries(KEY_GROUPS.flatMap(([, ks]) => ks));
+// 0.9.32: the box sends key positions; the computer's layout decides the character. Names as that layout types them.
+const kbLay = () => (typeof values !== "undefined" && values[0x0021]) ? values[0x0021][0] : 0;   // 0 qwerty, 1 azerty-be, 2 azerty-fr, 3 qwertz
+const AZ_DIG = [["&", "é", "\"", "'", "(", "§", "è", "!", "ç", "à"], ["&", "é", "\"", "'", "(", "-", "è", "_", "ç", "à"]];
+function keyName(code) {
+  const L = kbLay();
+  if (L === 1 || L === 2) {
+    const az = { 0x14: "A", 0x04: "Q", 0x1A: "Z", 0x1D: "W", 0x33: "M", 0x10: "," };
+    if (az[code]) return az[code];
+    if (code >= 0x1E && code <= 0x27) { const d = code === 0x27 ? 9 : code - 0x1E; return `${(d + 1) % 10} key (${AZ_DIG[L - 1][d]}; Shift = ${(d + 1) % 10})`; }
+  }
+  if (L === 3 && (code === 0x1C || code === 0x1D)) return code === 0x1C ? "Z" : "Y";
+  return KEY_NAME_QW[code];
+}
+const KEY_NAME = new Proxy({}, { get: (_, c) => keyName(+c) });
+function keyGroups() {                            // letters sorted by what they type on the chosen layout
+  const pool = KEY_GROUPS.filter(([g]) => g === "Letters" || g === "Signs").flatMap(([, ks]) => ks).map(([c]) => [c, keyName(c)]);
+  const isL = n => /^[A-Z]$/.test(n);
+  return KEY_GROUPS.map(([g, ks]) => [g, g === "Letters" ? pool.filter(([, n]) => isL(n)).sort((a, b) => a[1].localeCompare(b[1])) : g === "Signs" ? pool.filter(([, n]) => !isL(n)) : ks.map(([c]) => [c, keyName(c)])]);
+}
 const KEY_MODS = ["Ctrl", "Shift", "Alt", "Cmd"];
 const keyLabel = (code, mods) => [...KEY_MODS.filter((_, b) => (mods >> b) & 1), ...(code ? [KEY_NAME[code] || `key ${code}`] : [])].join(" + ") || "—";
 const LAYER_TARGET = ["A", "B", "C", "D", "E", "F", "G", "H", "next", "previous", "back"];
@@ -842,11 +877,11 @@ function respY(m, h, x) {
   if (m === 4 && h >= 10 && h <= 90 && h !== 50) return Math.pow(x, Math.log(0.5) / Math.log(h / 100));
   return x;
 }
-function respSvg(m, h) {
+function respSvg(m, h, dh = 0, dt = 0) {
   const ns = "http://www.w3.org/2000/svg", sv = document.createElementNS(ns, "svg");
   sv.setAttribute("width", "54"); sv.setAttribute("height", "54"); sv.setAttribute("viewBox", "0 0 54 54"); sv.setAttribute("role", "img"); sv.id = "respSvg";
   sv.setAttribute("aria-label", "Response curve");
-  let d = ""; for (let i = 0; i <= 46; i++) { const x = i / 46, y = respY(m, h, x); d += (i ? "L" : "M") + (4 + i).toFixed(1) + " " + (50 - y * 46).toFixed(1); }
+  let d = ""; for (let i = 0; i <= 46; i++) { const x0 = i / 46, xd = (dh || dt) ? Math.max(0, Math.min(1, (x0 - dh / 100) / (1 - dh / 100 - dt / 100))) : x0, y = respY(m, h, xd), x = x0; d += (i ? "L" : "M") + (4 + i).toFixed(1) + " " + (50 - y * 46).toFixed(1); }
   sv.innerHTML = '<rect x="1" y="1" width="52" height="52" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.25"/><line x1="4" y1="50" x2="50" y2="4" stroke="currentColor" stroke-opacity="0.3" stroke-dasharray="2 3"/>'
     + `<path d="${d}" fill="none" stroke="#2563eb" stroke-width="2"/>` + (m === 4 && h ? `<circle cx="${(4 + h / 100 * 46).toFixed(1)}" cy="27" r="3" fill="#2563eb"/>` : "");
   return sv;
@@ -872,7 +907,7 @@ function renderInfo() {
       rsel.value = rv;
       rsel.onchange = async () => { values[0x0109][j] = await setValue(pr, j, +rsel.value); renderInfo(); };
       rows.push([el("span", {}, "Response"), el("span", {}, rsel)]);
-      picRow = rows.length - (ps ? 2 : 1); pic = respSvg(rv, hv);
+      picRow = rows.length - (ps ? 2 : 1); pic = respSvg(rv, hv, values[0x010C] ? values[0x010C][j] || 0 : 0, values[0x010D] ? values[0x010D][j] || 0 : 0);
       if (ph) {
         const refreshResp = async () => { values[0x010A][j] = await getValue(ph, j); values[0x0109][j] = await getValue(pr, j); renderInfo(); };
         rows.push([el("span", { class: "lbl2" }, "Halfway point", el("small", { id: "halfNow" }, hv ? `at ${hv} % of the travel` : "not set")),
@@ -883,6 +918,13 @@ function renderInfo() {
             ...(hv ? [el("button", { id: "btnClearHalf", onclick: async () => { await setValue(ph, j, 0); await refreshResp(); } }, "Clear")] : []))]);
       }
     }
+    const pdh = P(0x010C), pdt = P(0x010D);   // 0.9.32 dead zones
+    if (pdh && pdt) {
+      const dz = (p, lab) => { const c = el("select", { "aria-label": lab, id: p.id === 0x010C ? "selDeadHeel" : "selDeadToe", class: "narrow" }, ...[0, 2, 4, 6, 8, 10, 12, 15, 20, 25].map(v => el("option", { value: v }, v ? `${v} %` : "none")));
+        const cur = values[p.id] ? values[p.id][j] || 0 : 0; if (![0, 2, 4, 6, 8, 10, 12, 15, 20, 25].includes(cur)) c.append(el("option", { value: cur }, `${cur} %`)); c.value = cur;
+        c.onchange = async () => { values[p.id][j] = await setValue(p, j, +c.value); c.value = values[p.id][j]; renderInfo(); }; return c; };
+      rows.push([el("span", {}, "Dead zones"), el("span", { class: "row", style: "gap:6px; flex-wrap:nowrap" }, el("span", { class: "hint" }, "heel"), dz(pdh, "Dead zone at the heel"), el("span", { class: "hint" }, "toe"), dz(pdt, "Dead zone at the toe"))]);
+    }
     const grid = [];
     rows.forEach(([lb, ct], r) => {
       lb.style.gridRow = ct.style.gridRow = String(r + 1); lb.style.gridColumn = "1"; ct.style.gridColumn = r === picRow || r === picRow + 1 ? "2" : "2 / span 2";
@@ -890,11 +932,13 @@ function renderInfo() {
     });
     if (pic) grid.push(el("span", { class: "respPic", style: `grid-column:3; grid-row:${picRow + 1} / span ${ps ? 2 : 1}` }, pic));
     card.push(el("div", { class: "kvp" }, ...grid));
-    card.push(el("div", { class: "helpbox" + (pedalHelpOpen ? "" : " hidden"), id: "pedalHelp", role: "dialog", "aria-label": "What the pedal settings do", style: "margin:8px 0" },
+    $("pedalHelp").replaceChildren(
       el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What the pedal settings do"),
         el("button", { onclick: () => { pedalHelpOpen = false; $("pedalHelp").classList.add("hidden"); } }, "Close")),
-      helpText("These belong to the pedal in this jack, for every line and every layer (curve and range for the music are set per line, below). Settings:\n- Calibration: the pedal's heel and toe; by hand (Menu › PEDAL › Calibrate) or learned while you play; Forget starts again\n- Pedal reads backwards: for a pedal that sends its highest value at the heel\n- Smoothing: for a pedal whose reading wobbles (a worn or cheap pot): off sends every step; light needs about 1.2 % and strong about 2.4 % of the travel before a turn-around is followed\n- Response: how the pedal itself feels: linear, soft heel (fine near the heel), soft toe (fine near the toe), soft ends, or from halfway point\n- Halfway point: put the pedal where it feels halfway, then Set halfway (or the last step of the box's calibration); that spot then sends the middle value. Fixes pedals with a log pot (many read about 70 % at half travel)\nAlso on the box: Menu › PEDAL (Calibrate, Response, Backwards, Smoothing). The response works at full resolution, so nothing gets steppy.")));
+      helpText("These belong to the pedal in this jack, for every line and every layer (curve and range for the music are set per line, below). Settings:\n- Calibration: the pedal's heel and toe; by hand (Menu › PEDAL › Calibrate) or learned while you play; Forget starts again\n- Pedal reads backwards: for a pedal that sends its highest value at the heel\n- Smoothing: for a pedal whose reading wobbles (a worn or cheap pot): off sends every step; light needs about 1.2 % and strong about 2.4 % of the travel before a turn-around is followed\n- Response: how the pedal itself feels: linear, soft heel (fine near the heel), soft toe (fine near the toe), soft ends, or from halfway point\n- Halfway point: put the pedal where it feels halfway, then Set halfway (or the last step of the box's calibration); that spot then sends the middle value. Fixes pedals with a log pot (many read about 70 % at half travel)\n- Dead zones: a part of the travel at the heel and / or the toe that does nothing: the pedal sends its lowest value until it leaves the heel zone and its highest from the toe zone on (0-25 % each). Handy when a pedal never quite reaches its ends, or to have a safe rest position\nAlso on the box: Menu › PEDAL (Calibrate, Response, Backwards, Smoothing). The response works at full resolution, so nothing gets steppy. For a shape of your own per line: section Curves."));
+    $("pedalHelp").classList.toggle("hidden", !pedalHelpOpen);
   } else {
+    $("pedalHelp").classList.add("hidden");
     card.push(el("div", { class: "cap" }, "The switch itself · belongs to the jack"));
     card.push(el("div", { class: "kv" }, el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now),
       el("span", {}, "This contact"), el("span", {}, i >= 12 ? (i === 12 ? "tip" : "ring") : (i & 1 ? "ring" : "tip"))));
@@ -964,7 +1008,7 @@ function renderInputs(force) {
   const needAt = !sw && rowsShown.some(k => AT_EV.includes(ev[lineAt(k)[0]]));
   // 0.9.29 (Roel: layout B): one row per line for what it does; channel, out, glide and delay in a details row per line
   const nCols = 5 + (cv.length && !sw ? 1 : 0) + (needAt ? 1 : 0) + 1;
-  const head = el("tr", {}, ...["#", "When", "Do", "Number", "Value(s)", ...(cv.length && !sw ? ["Curve"] : []), ...(needAt ? ["At"] : []), "Sends"].map(h => el("th", { title: h === "Sends" ? "Channel, out, glide and delay: open with the button" : h === "Number" ? "CC number, note number or program" : "" }, h)));
+  const head = el("tr", {}, ...["#", "When", "Do", "Number", "Value(s)", ...(cv.length && !sw ? ["Curve"] : []), ...(needAt ? ["At"] : []), "Output & timing"].map(h => el("th", { title: h === "Output & timing" ? "Channel, out, glide and delay: open with the button" : h === "Number" ? "CC number, note number or program" : "" }, h)));
   const rows = [head];
   rowsShown.forEach((k, pos) => {
     const idx = lineInput * 8 + k, v = lineAt(k);
@@ -1067,7 +1111,7 @@ function renderInputs(force) {
     const rmode = el("select", { class: "ac", "aria-label": "Real-time message" }, ...[0, 3, 1, 2].map(q => el("option", { value: q }, RT_MODE[q]))); rmode.value = Math.min(v[2], 3); rmode.disabled = empty;
     rmode.onchange = () => { cc.value = rmode.value; save(false); };
     // 0.9.31: key (code + modifier buttons), MMC command, song position bar
-    const ksel = el("select", { class: "ac", "aria-label": "Key" }, ...grouped(KEY_GROUPS.map(([g, ks]) => [g, ks.map(([c, t]) => [c, t])]))); ksel.value = isKey ? v[2] : 0x4F; ksel.disabled = empty; ksel.style.width = "8.5em";
+    const ksel = el("select", { class: "ac", "aria-label": "Key" }, ...grouped(keyGroups())); ksel.value = isKey ? v[2] : 0x4F; ksel.disabled = empty; ksel.style.width = "8.5em";
     ksel.onchange = () => { cc.value = ksel.value; save(false); };
     const kmods = el("span", { class: "keymods", role: "group", "aria-label": "Modifier keys" }, ...KEY_MODS.map((m, bit) => { const on = (v[3] >> bit) & 1; const bb = el("button", { class: on ? "on" : "", "aria-pressed": on ? "true" : "false", "data-mod": bit, title: ["Control", "Shift", "Alt (Option on a Mac)", "Cmd (the Windows key on a PC)"][bit] }, m);
       bb.disabled = empty; bb.onclick = () => { a.value = (+a.value) ^ (1 << bit); save(false); }; return bb; }));
@@ -1140,7 +1184,9 @@ function renderInputs(force) {
     el("div", { class: "hrow" }, el("b", {}, "Channel"), helpText("- global: the channel set in MIDI (and Menu › MIDI on the box)\n- 1-16: for this line only")),
     ...(fwNum >= 928 ? [el("div", { class: "hrow" }, el("b", {}, "Glide"), helpText("The line's value moves to its new value over a time instead of jumping: slow swells from a quick foot, a fade on a switch, a bend that slides. Choices:\n- off: jumps (as before)\n- 20 ms … 8 s: the time for the whole range (0 → 127, or a full bend); a smaller change is quicker\n- even: a steady speed\n- smooth: fast start, slow end (sounds natural on filters)\nFor CC, CC toggle, CC 14-bit, NRPN and pitch bend. A held switch glides both ways (press and release). Send all states sends at once, without glide."))] : []),
     ...(hasOut ? [el("div", { class: "hrow" }, el("b", {}, "Out"), helpText("Where the line's messages go:\n- routing: where MIDI › Routing sends the pedals and switches\n- one port (USB 1-4, Net 1-4, TRS OUT): only there, whatever the routing\nGenerators, layers, the internal clock and send all states have no Out of their own: generators follow the routing, send all states uses each line's Out."))] : []),
-    el("div", { class: "hrow" }, el("b", {}, "More actions"), helpText("Coming later:\n- keystrokes\n- SysEx\n- transport (MMC)")));
+    ...(cv.length ? [el("div", { class: "hrow" }, el("b", {}, "Curve"), helpText("Only on a pedal's continuous line: how the travel turns into the value between a and b. Choices:\n- linear: evenly\n- soft heel / soft toe / soft ends / soft middle: finer at that part of the travel\n- steps…: 2-32 fixed values\n" + (cv.some(n => /^c\d$/.test(n)) ? "- your curves C1-C" + cv.filter(n => /^c\d$/.test(n)).length + ": drawn by hand in the section Curves\n" : "") + "The pedal box above (Response, Dead zones) shapes the pedal itself for every line; the curve here is per line."))] : []),
+    el("div", { class: "hrow" }, el("b", {}, "Output & timing"), helpText("The button at the end of a line opens its details: channel, out, glide and delay. Closed, it shows a summary.")),
+    el("div", { class: "hrow" }, el("b", {}, "More actions"), helpText("Coming later:\n- SysEx (your own bytes)\n- toggle groups")));
 }
 $("btnHelp").onclick = () => { $("evHelp").classList.toggle("hidden"); $("acHelp").classList.add("hidden"); };
 $("btnAcHelp").onclick = () => { $("acHelp").classList.toggle("hidden"); $("evHelp").classList.add("hidden"); };
@@ -1189,6 +1235,15 @@ function renderLayerPick() {
   $("selLayer").value = cur; $("selLayer").onchange = () => setLayer(+$("selLayer").value);
 }
 // ---------- 0.9.15 generators ----------
+
+// 0.9.32: help boxes for MIDI / ports / routing and layers (static texts)
+const MIDI_HELP = "The box is a USB MIDI device and (with the network on) a network MIDI device, with the same ports on both.\nMIDI card:\n- Global channel: the channel of every line set to \"global\"\n- Ports: 2 or 4 USB ports and network sessions; the box saves and restarts when you change it\n- MIDI panic: all notes off, all sound off and sustain off on every port and channel (also a line action and in Menu › MIDI)\nPorts:\n- USB 1 / network 1 (\"Sett\"): the pedals and this setup page\n- USB 2 / network 2 (\"Sett MIDI\"): a MIDI interface for TRS IN / OUT by default\n- USB 3-4 / network 3-4: free ports, bridged USB ⇄ network by default\nRouting (rows: from, columns: to):\n- Pedals / switches: where the lines send (a line can pick one port itself: Output & timing › out)\n- each port's input: where MIDI coming in goes, e.g. USB 2 → TRS OUT drives a synth\n- Standard routes: back to the defaults\nClock: the box's own MIDI clock or the one it follows (How does the clock work?).";
+const LAYERS_HELP = "A layer is a full set of lines for all inputs; up to 8 (A-H). The box plays one layer at a time.\nHow they fit together:\n- Layer A has lines for every input\n- B-H are based on another layer (or on nothing): an input you don't change takes the base's lines\n- Own lines: change a line in B and that input gets its own lines in B (a copy of the base's, then your change); Use A's lines again undoes it\n- Share switch state: an input with own lines keeps its own toggle states, unless share is on\n- Name: shown on the box when you switch\nSwitching:\n- a line with the action Layer (A-H, next, previous, back; on \"held\" only while the switch is down)\n- Menu › Layer on the box, or the Layer list at the top of this page\nPedals after a layer change: off (jump), pick-up or value scaling (What do these mean?). Layers in use: how far next / previous go. Curves and generators are the same in every layer.";
+function wireHelp(btn, box, title, text) {
+  const b = $(btn), h = $(box); if (!b || !h) return;
+  h.replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, title), el("button", { onclick: () => h.classList.add("hidden") }, "Close")), helpText(text));
+  b.onclick = () => h.classList.toggle("hidden");
+}
 let genSel = 0, genRun = 0;
 // ---- 0.9.31 custom curves C1-C4 (as many as the box describes: params 0x0900...) ----
 let curveSel = 0, curveHelpOpen = false; const curveUndo = {};
@@ -1206,8 +1261,28 @@ function curveY(pts, smooth, x) {                // as the firmware's customAppl
 const CURVE_PRESETS = [
   ["straight line", x => x], ["soft heel", x => x * x], ["soft toe", x => 1 - (1 - x) * (1 - x)], ["soft ends (S)", x => x * x * (3 - 2 * x)],
   ["soft middle", x => { const m = 2 * x - 1; return 0.5 + 0.5 * Math.sign(m) * m * m; }], ["volume (log taper)", x => (Math.pow(10, 2 * x) - 1) / 99],
-  ["dead zone at the heel", x => x < 0.15 ? 0 : (x - 0.15) / 0.85], ["dead zones at both ends", x => x < 0.1 ? 0 : x > 0.9 ? 1 : (x - 0.1) / 0.8],
+  ["dead zone at the heel", x => x < 0.15 ? 0 : (x - 0.15) / 0.85], ["dead zone at the toe", x => x > 0.85 ? 1 : x / 0.85], ["dead zones at both ends", x => x < 0.1 ? 0 : x > 0.9 ? 1 : (x - 0.1) / 0.8],
   ["backwards (toe = 0)", x => 1 - x], ["4 steps", x => Math.min(3, Math.floor(x * 4)) / 3], ["up and back down", x => 1 - Math.abs(2 * x - 1)]];
+// 0.9.32: fewer dots to drag (9 or 5): the points in between follow the dots (straight or smooth, as the join)
+function curveFromKeys(keys, step, smooth) {      // keys: values at 0, step, 2 step … 16 -> all 17 points
+  const n = keys.length, out = [];
+  for (let i = 0; i <= 16; i++) {
+    const f = i / step, s = Math.min(n - 2, Math.floor(f)), t = f - s, p1 = keys[s], p2 = keys[s + 1];
+    let y;
+    if (!smooth) y = p1 + (p2 - p1) * t;
+    else { const p0 = s > 0 ? keys[s - 1] : 2 * p1 - p2, p3 = s + 2 < n ? keys[s + 2] : 2 * p2 - p1;
+      y = 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t); }
+    out.push(Math.max(0, Math.min(127, Math.round(y))));
+  }
+  return out;
+}
+const curveDots = {};                             // per curve: 17, 9 or 5 (found from the points when not chosen yet)
+function dotsOf(k, pts, smooth) {
+  if (curveDots[k]) return curveDots[k];
+  if (pts.every((v, i) => v === Math.floor((i * 127 + 8) / 16))) return 17;   // the untouched straight line: all dots
+  for (const d of [5, 9]) { const st = 16 / (d - 1), keys = pts.filter((_, i) => i % st === 0), re = curveFromKeys(keys, st, smooth); if (re.every((v, i) => Math.abs(v - pts[i]) <= 1)) return d; }
+  return 17;
+}
 function curveMini(k, w = 44, h = 30) {
   const ns = "http://www.w3.org/2000/svg", sv = document.createElementNS(ns, "svg"); sv.setAttribute("width", w); sv.setAttribute("height", h); sv.setAttribute("viewBox", `0 0 ${w} ${h}`); sv.setAttribute("aria-hidden", "true");
   const pts = curvePts(k), sm = values[0x0910] ? values[0x0910][k] : 1; let d = "";
@@ -1220,13 +1295,14 @@ function curveUsers(k) {                          // lines in the layer shown th
   for (let i = 0; i < 14; i++) for (let q = 0; q < 8; q++) { const v = values[0x0400][i * 8 + q]; if (usedLine(v) && ev[v[0]] === "cont" && v[8] === ci) out.push(`${inputTitle(i)}, line ${linePos(i, q)}`); }
   return out;
 }
-const CURVE_HELP = "Drag the dots up and down: 17 points, from the heel (left) to the toe (right); up = a higher value sent. You can also click anywhere in the picture, or use the arrow keys on a dot (Shift: bigger steps).\nJoin:\n- smooth: a gentle curve through the dots\n- straight: straight lines between the dots (sharp corners, exact steps and dead zones)\nButtons:\n- Start from: replaces the dots with a ready-made shape, then adjust\n- Mirror ↔: heel and toe swap (a rising curve falls)\n- Flip ↕: upside down (a rising curve falls); Mirror and Flip together turn soft heel into soft toe\n- Undo: back one step (this page only)\nA line uses the curve through its own range: the bottom of the picture sends the line's first value (a), the top its second (b). The box keeps the curves when you save (top of the page).";
+const CURVE_HELP = "Drag the dots up and down: 17 points, from the heel (left) to the toe (right); up = a higher value sent. You can also click anywhere in the picture, or use the arrow keys on a dot (Shift: bigger steps).\nDots to drag:\n- 17 dots: every point by hand\n- 9 dots or 5 dots: fewer to drag, for simple shapes; the small points in between follow (straight or smooth, as the join). The box always keeps 17 points\nJoin:\n- smooth: a gentle curve through the dots\n- straight: straight lines between the dots (sharp corners, exact steps and dead zones)\nButtons:\n- Start from: replaces the dots with a ready-made shape (also dead zones at the heel, the toe or both), then adjust; it shows all 17 dots\n- Mirror ↔: heel and toe swap (a rising curve falls)\n- Flip ↕: upside down (a rising curve falls); Mirror and Flip together turn soft heel into soft toe\n- Undo: back one step (this page only)\nA line uses the curve through its own range: the bottom of the picture sends the line's first value (a), the top its second (b). The box keeps the curves when you save (top of the page).";
 function renderCurves() {
   const ui = $("curvesUi"), n = nCurves(), has = n > 0;
   $("curvesSoon").classList.toggle("hidden", has); $("btnCurveHelp").classList.toggle("hidden", !has);
   if (!has) { ui.replaceChildren(); return; }
   if (curveSel >= n) curveSel = 0;
   const k = curveSel, pid = 0x0900 + k, pts = curvePts(k), smooth = values[0x0910] ? values[0x0910][k] : 1;
+  const nd = dotsOf(k, pts, smooth), step = 16 / (nd - 1), isDot = i => i % step === 0;
   $("curveHelp").replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "Drawing a curve"), el("button", { onclick: () => { curveHelpOpen = false; renderCurves(); } }, "Close")), helpText(CURVE_HELP));
   $("curveHelp").classList.toggle("hidden", !curveHelpOpen);
   $("btnCurveHelp").onclick = () => { curveHelpOpen = !curveHelpOpen; renderCurves(); };
@@ -1243,25 +1319,31 @@ function renderCurves() {
   for (const [t, x, y, a] of [["heel", L, H - 10, "start"], ["toe", W - R, H - 10, "end"], ["127", L - 6, T + 4, "end"], ["0", L - 6, T + gh + 4, "end"]]) { const e = mk("text", { x, y, "text-anchor": a, "font-size": 11, fill: "var(--mute)" }); e.textContent = t; sv.append(e); }
   let d = ""; for (let q = 0; q <= 160; q++) { const x = q / 160; d += (q ? "L" : "M") + (L + gw * x).toFixed(1) + " " + (T + gh * (1 - curveY(pts, smooth, x))).toFixed(1); }
   const path = mk("path", { d, fill: "none", stroke: "var(--acc)", "stroke-width": 2.2, id: "curvePath" }); sv.append(path);
-  const dots = pts.map((v, i) => { const c = mk("circle", { cx: X(i), cy: Y(v), r: 6, fill: "var(--ink)", class: "pt", tabindex: 0, "data-pt": i, "aria-label": `point ${i + 1}: ${v}` }); sv.append(c); return c; });
-  const live = pts.slice(), redraw = () => { let dd = ""; for (let q = 0; q <= 160; q++) { const x = q / 160; dd += (q ? "L" : "M") + (L + gw * x).toFixed(1) + " " + (T + gh * (1 - curveY(live, smooth, x))).toFixed(1); } path.setAttribute("d", dd); live.forEach((v, i) => { dots[i].setAttribute("cy", Y(v)); dots[i].setAttribute("aria-label", `point ${i + 1}: ${v}`); }); readout.textContent = dragI >= 0 ? `point ${dragI + 1}: ${live[dragI]}` : ""; };
+  const dots = pts.map((v, i) => { const c = mk("circle", { cx: X(i), cy: Y(v), r: isDot(i) ? 6 : 2, fill: isDot(i) ? "var(--ink)" : "var(--mute)", class: isDot(i) ? "pt" : "pt2", ...(isDot(i) ? { tabindex: 0, "data-pt": i, "aria-label": `point ${i + 1}: ${v}` } : {}) }); sv.append(c); return c; });
+  const follow = () => { if (nd === 17) return; const re = curveFromKeys(live.filter((_, i) => isDot(i)), step, smooth); re.forEach((v, i) => { if (!isDot(i)) live[i] = v; }); };
+  const live = pts.slice(), redraw = () => { let dd = ""; for (let q = 0; q <= 160; q++) { const x = q / 160; dd += (q ? "L" : "M") + (L + gw * x).toFixed(1) + " " + (T + gh * (1 - curveY(live, smooth, x))).toFixed(1); } path.setAttribute("d", dd); live.forEach((v, i) => { dots[i].setAttribute("cy", Y(v)); if (isDot(i)) dots[i].setAttribute("aria-label", `point ${i + 1}: ${v}`); }); readout.textContent = dragI >= 0 ? `point ${dragI + 1}: ${live[dragI]}` : ""; };
   let dragI = -1, before = null;
   const ptr = e => { const r = sv.getBoundingClientRect(), sx = W / r.width; return [(e.clientX - r.left) * sx, (e.clientY - r.top) * (H / r.height)]; };
   const valAt = y => Math.max(0, Math.min(127, Math.round((1 - (y - T) / gh) * 127)));
-  sv.addEventListener("pointerdown", e => { const [x, y] = ptr(e); dragI = Math.max(0, Math.min(16, Math.round((x - L) / gw * 16))); before = live.slice(); live[dragI] = valAt(y); sv.setPointerCapture(e.pointerId); dots[dragI].classList.add("drag"); redraw(); });
-  sv.addEventListener("pointermove", e => { if (dragI < 0) return; live[dragI] = valAt(ptr(e)[1]); redraw(); });
+  sv.addEventListener("pointerdown", e => { const [x, y] = ptr(e); dragI = Math.max(0, Math.min(16, Math.round((x - L) / gw * (nd - 1)) * step)); before = live.slice(); live[dragI] = valAt(y); follow(); sv.setPointerCapture(e.pointerId); dots[dragI].classList.add("drag"); redraw(); });
+  sv.addEventListener("pointermove", e => { if (dragI < 0) return; live[dragI] = valAt(ptr(e)[1]); follow(); redraw(); });
   const end = async () => { if (dragI < 0) return; dots[dragI].classList.remove("drag"); dragI = -1; if (live.some((v, i) => v !== before[i])) { curveUndo[k] = curveUndo[k] || []; curveUndo[k].push(before); await writePts(live.slice(), before); } else redraw(); };
   sv.addEventListener("pointerup", end); sv.addEventListener("pointercancel", end);
-  dots.forEach((c, i) => c.addEventListener("keydown", async e => { const st = e.shiftKey ? 8 : 1, dv = e.key === "ArrowUp" ? st : e.key === "ArrowDown" ? -st : 0; if (!dv) return; e.preventDefault(); const prev = live.slice(); live[i] = Math.max(0, Math.min(127, live[i] + dv)); push(); await writePts(live.slice(), prev); const nd = document.querySelector(`#curveSvg [data-pt="${i}"]`); if (nd) nd.focus(); }));
+  dots.forEach((c, i) => c.addEventListener("keydown", async e => { const st = e.shiftKey ? 8 : 1, dv = e.key === "ArrowUp" ? st : e.key === "ArrowDown" ? -st : 0; if (!dv) return; e.preventDefault(); const prev = live.slice(); live[i] = Math.max(0, Math.min(127, live[i] + dv)); follow(); push(); await writePts(live.slice(), prev); const nd = document.querySelector(`#curveSvg [data-pt="${i}"]`); if (nd) nd.focus(); }));
   const readout = el("span", { class: "hint", id: "curveReadout" });
   // the side: name, join, start from, mirror / flip / undo, used by
   const nameIn = control(P(0x0911), k, () => renderCurves()); nameIn.style.width = "9em"; nameIn.setAttribute("aria-label", "Curve name"); nameIn.placeholder = `C${k + 1}`;
   const join = el("select", { "aria-label": "Join", id: "curveJoin" }, el("option", { value: 1 }, "smooth"), el("option", { value: 0 }, "straight")); join.value = smooth;
-  join.onchange = async () => { values[0x0910][k] = await setValue(P(0x0910), k, +join.value); renderCurves(); };
+  join.onchange = async () => { curveDots[k] = nd; values[0x0910][k] = await setValue(P(0x0910), k, +join.value);
+    if (nd < 17) { const prev = curvePts(k), np = curveFromKeys(prev.filter((_, i) => i % step === 0), step, +join.value); await writePts(np, prev); } else renderCurves(); };
+  const dsel = el("select", { "aria-label": "Dots", id: "curveDots" }, ...[17, 9, 5].map(d => el("option", { value: d }, `${d} dots`))); dsel.value = nd;
+  dsel.onchange = async () => { const d = +dsel.value; curveDots[k] = d; if (d < nd || (d < 17 && d !== nd)) { const st = 16 / (d - 1), prev = curvePts(k); push();
+      const np = curveFromKeys(prev.filter((_, i) => i % st === 0), st, smooth); await writePts(np, prev); } else renderCurves(); };
   const pre = el("select", { "aria-label": "Start from", id: "curvePreset" }, el("option", { value: -1 }, "choose…"), ...CURVE_PRESETS.map(([t], q) => el("option", { value: q }, t)));
   pre.onchange = async () => { const q = +pre.value; if (q < 0) return; const prev = curvePts(k); push(); const f = CURVE_PRESETS[q][1];
-    const np = Array.from({ length: 17 }, (_, i) => Math.max(0, Math.min(127, Math.round(f(i / 16) * 127))));
-    if (q === 9 && +join.value) { values[0x0910][k] = await setValue(P(0x0910), k, 0); }   // steps want straight joins
+    let np = Array.from({ length: 17 }, (_, i) => Math.max(0, Math.min(127, Math.round(f(i / 16) * 127))));
+    delete curveDots[k];   // a ready-made shape: the dots are found again from the points
+    if (CURVE_PRESETS[q][0] === "4 steps" && +join.value) { values[0x0910][k] = await setValue(P(0x0910), k, 0); }   // steps want straight joins
     await writePts(np, prev); };
   const btn = (t, id, f, dis = false) => { const b = el("button", { id, onclick: f }, t); b.disabled = dis; return b; };
   const ops = el("div", { class: "row", style: "gap:6px" },
@@ -1271,6 +1353,7 @@ function renderCurves() {
   const users = curveUsers(k);
   const side = el("div", { class: "cvside" },
     el("label", { class: "gfield" }, el("span", { class: "hint" }, "Name (shown in the lines' Curve list)"), nameIn),
+    el("label", { class: "gfield" }, el("span", { class: "hint" }, "Dots to drag (the points in between follow)"), dsel),
     el("label", { class: "gfield" }, el("span", { class: "hint" }, "Join the dots"), join),
     el("label", { class: "gfield" }, el("span", { class: "hint" }, "Start from"), pre), ops,
     el("div", { id: "curveUsers" }, el("div", { class: "hint" }, "Used by (this layer):"), users.length ? el("ul", { style: "margin:2px 0 0; padding-left:18px" }, ...users.map(u => el("li", {}, u))) : el("div", { class: "hint" }, "no line yet: pick it in Inputs › a pedal's line › Curve")));
@@ -1506,7 +1589,7 @@ $("btnSave").onclick = async () => { const r = await send(C.COMMIT); const c = r
 $("btnRevert").onclick = async () => { await send(C.REVERT); await readAll(); render(); setUnsaved(false); };
 $("btnRouteStd").onclick = async () => { const p = P(0x1000); const std = [0x05, 0, 0x10, 0, 0x10, 0x0A, 1 << 7, 1 << 8, 1 << 5, 1 << 6]; for (let i = 0; i < p.count; i++) await setValue(p, i, std[i] ?? 0); render(); };   // 0.9.21: + USB 3/4 <-> network 3/4
 $("btnReset").onclick = async () => {
-  if (!confirm("Reset ALL settings on the box (names, calibrations, routing, display, network) to the defaults?")) return;
+  if (!confirm("Factory reset: ALL settings on the box (names, calibrations, lines, layers, curves, generators, routing, display, network) back to the defaults? Back up first if you may want them again.")) return;
   const r = await send(C.RESET, [0x52, 0x45, 0x53, 0x54], 3000); const c = r.b();
   if (c) { log("reset: " + RESULT[c]); return; }
   await readAll(); render(); setUnsaved(false); log("all settings back to the defaults");
