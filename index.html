@@ -161,7 +161,7 @@
       <div class="jacks" id="jackPick"></div>
       <div class="card" id="inInfo" style="margin-bottom:12px"></div>
       <div class="helpbox hidden" id="pedalHelp" role="dialog" aria-label="What the pedal settings do" style="margin:0 0 12px"></div>
-      <div class="card namecard" style="margin-bottom:16px"><span class="nmLbl">Name</span><div id="inName"></div><div class="note">Shown big in the stage view and on the main page (first 6 characters). Up to 10 characters.</div></div>
+      <div class="card namecard" style="margin-bottom:16px"><span class="nmLbl">Name</span><div id="inName"></div><div class="note" id="nameNote">Shown big in the stage view and on the main page (first 6 characters). Up to 10 characters.</div></div>
       <div class="linesbox">
         <div class="head">
           <h3 id="linesTitle" style="margin:0">Lines</h3>
@@ -486,7 +486,7 @@ function render() {
   renderInputs();
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
-  const known = new Set([0x0300, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
+  const known = new Set([0x0300, 0x0301, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
     0x0108, 0x0109, 0x010A, 0x010B, 0x010C, 0x010D, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814, 0x0900, 0x0901, 0x0902, 0x0903, 0x0904, 0x0905, 0x0906, 0x0907, 0x0910, 0x0911]);   // 0.9.31: curves (own section)   // 0.9.16: generators (own section)
   const LABEL = { 0x0021: "Keyboard layout", 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages", 0x0016: "Clock messages", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
@@ -970,9 +970,14 @@ function renderInputs(force) {
   const keep = ae && ae.closest && ae.closest("#lines tr[data-line]") ? [ae.closest("tr").dataset.line, [...ae.closest("tr").querySelectorAll("select, input")].indexOf(ae)] : null;
   requestAnimationFrame(() => { if (!keep) return; const r = document.querySelector(`#lines tr[data-line="${keep[0]}"]`); const f = r && r.querySelectorAll("select, input")[keep[1]]; if (f && document.activeElement === document.body) f.focus({ preventScroll: true }); });
   renderPick(); renderInfo();
-  $("inName").replaceChildren(pn ? control(pn, lineInput, () => { renderPick(); refreshLiveNames(); }) : el("span", { class: "hint" }, "—"));
-  if (pn) { const t = $("inName").firstChild; t.style.width = "100%"; t.setAttribute("aria-label", "Name"); }
   const hasLayers = !!P(0x0600), lx = hasLayers && values[0x0600] ? values[0x0600][0] : 0;
+  $("inName").replaceChildren(pn ? control(pn, lineInput, async () => { const ps = P(0x0301); if (ps) values[0x0301][lineInput] = await getValue(ps, lineInput); renderPick(); refreshLiveNames(); renderInputs(true); }) : el("span", { class: "hint" }, "—"));
+  if (pn) {
+    const t = $("inName").firstChild; t.style.width = "100%"; t.setAttribute("aria-label", "Name");
+    const shown = values[0x0301] ? values[0x0301][lineInput] : "";   // 0.9.37: an empty name in B-H shows the base layer's
+    if (P(0x0301) && lx > 0 && !values[0x0300][lineInput]) t.placeholder = shown ? `${shown} (from the base layer)` : DEFAULT_LABEL[lineInput];
+  }
+  $("nameNote").textContent = "Shown big in the stage view and on the main page (first 6 characters). Up to 10 characters." + (P(0x0301) && hasLayers && (values[0x0601] ? values[0x0601][0] : 1) > 1 ? ` Each layer has its own names; empty takes the name of the layer it is based on (${N_NAMEPOOL_TXT}).` : "");
   $("linesTitle").textContent = `Lines of ${inputTitle(lineInput)}` + (hasLayers ? ` · layer ${LAYER_TARGET[lx]}` : "");
   const note = $("layerNote"); note.classList.add("hidden");
   if (hasLayers && lx > 0) {                       // 0.9.2: where this input's lines come from in this layer
@@ -1206,7 +1211,11 @@ async function refreshLineViews() {        // curve / momentary-toggle views of 
   for (const id of [0x0100, 0x0102, 0x0103, 0x0200, 0x0201]) { const p = P(id); if (p && values[id]) for (let i = 0; i < p.count; i++) values[id][i] = await getValue(p, i); }
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-function nameOf(i) { const n = values[0x0300] && values[0x0300][i]; return n || DEFAULT_LABEL[i]; }
+const N_NAMEPOOL_TXT = "up to 64 names in layers B-H";
+function nameOf(i) { const n = (values[0x0301] && values[0x0301][i]) || (values[0x0300] && values[0x0300][i]); return n || DEFAULT_LABEL[i]; }   // 0.9.37: the name shown in the active layer
+async function refreshNames() {                   // 0.9.37: names change with the layer
+  for (const id of [0x0300, 0x0301]) { const p = P(id); if (p) for (let i = 0; i < p.count; i++) values[id][i] = await getValue(p, i); }
+}
 function refreshLiveNames() { for (let j = 0; j < 5; j++) { const t = $(`liveN${j}`); if (t) t.textContent = j < 4 ? (liveType[j] === 2 ? `${nameOf(4 + 2 * j)} / ${nameOf(5 + 2 * j)}` : nameOf(j)) : `${nameOf(12)} / ${nameOf(13)}`; } }
 async function refreshJack(j) {
   for (const id of [0x0104, 0x0101]) { const p = P(id); if (p) values[id][j] = await getValue(p, j); }
@@ -1224,7 +1233,7 @@ let layerBusy = false;
 async function refreshLayerLines() {             // another layer: the box composed other lines
   const pl = P(0x0400); if (!pl) return;
   layerBusy = true;
-  try { for (let i = 0; i < pl.count; i++) values[0x0400][i] = await getValue(pl, i); await refreshLineViews(); await refreshLayerInfo(); }
+  try { for (let i = 0; i < pl.count; i++) values[0x0400][i] = await getValue(pl, i); await refreshNames(); await refreshLineViews(); await refreshLayerInfo(); }
   finally { layerBusy = false; }
 }
 async function setLayer(x) {
@@ -1248,7 +1257,7 @@ function renderLayerPick() {
 
 // 0.9.32: help boxes for MIDI / ports / routing and layers (static texts)
 const MIDI_HELP = "The box is a USB MIDI device and (with the network on) a network MIDI device, with the same ports on both.\nMIDI card:\n- Global channel: the channel of every line set to \"global\"\n- Ports: 2 or 4 USB ports and network sessions; the box saves and restarts when you change it\n- MIDI panic: all notes off, all sound off and sustain off on every port and channel (also a line action and in Menu › MIDI)\nPorts:\n- USB 1 / network 1 (\"Sett\"): the pedals and this setup page\n- USB 2 / network 2 (\"Sett MIDI\"): a MIDI interface for TRS IN / OUT by default\n- USB 3-4 / network 3-4: free ports, bridged USB ⇄ network by default\nRouting (rows: from, columns: to):\n- Pedals / switches: where the lines send (a line can pick one port itself: Output & timing › out)\n- each port's input: where MIDI coming in goes, e.g. USB 2 → TRS OUT drives a synth\n- Standard routes: back to the defaults\nClock: the box's own MIDI clock or the one it follows (How does the clock work?).";
-const LAYERS_HELP = "A layer is a full set of lines for all inputs; up to 8 (A-H). The box plays one layer at a time.\nHow they fit together:\n- Layer A has lines for every input\n- B-H are based on another layer (or on nothing): an input you don't change takes the base's lines\n- Own lines: change a line in B and that input gets its own lines in B (a copy of the base's, then your change); Use A's lines again undoes it\n- Share switch state: an input with own lines keeps its own toggle states, unless share is on\n- Name: shown on the box when you switch\nSwitching:\n- a line with the action Layer (A-H, next, previous, back; on \"held\" only while the switch is down)\n- Menu › Layer on the box, or the Layer list at the top of this page\nPedals after a layer change: off (jump), pick-up or value scaling (What do these mean?). Layers in use: how far next / previous go. Curves and generators are the same in every layer.\nToggle groups across layers: per group 1-8 (all on by default). On: a CC toggle that turns on also turns off the toggles of its group in the other layers (they send their b). Off: a group only works inside the layer that is playing.";
+const LAYERS_HELP = "A layer is a full set of lines for all inputs; up to 8 (A-H). The box plays one layer at a time.\nHow they fit together:\n- Layer A has lines for every input\n- B-H are based on another layer (or on nothing): an input you don't change takes the base's lines\n- Own lines: change a line in B and that input gets its own lines in B (a copy of the base's, then your change); Use A's lines again undoes it\n- Share switch state: an input with own lines keeps its own toggle states, unless share is on\n- Name: shown on the box when you switch\nSwitching:\n- a line with the action Layer (A-H, next, previous, back; on \"held\" only while the switch is down)\n- Menu › Layer on the box, or the Layer list at the top of this page\nPedals after a layer change: off (jump), pick-up or value scaling (What do these mean?). Layers in use: how far next / previous go. Curves and generators are the same in every layer.\nInput names: each layer has its own (Inputs & lines › Name, in the layer that is playing); an empty name takes the name of the layer it is based on. Up to 64 names in layers B-H.\nToggle groups across layers: per group 1-8 (all on by default). On: a CC toggle that turns on also turns off the toggles of its group in the other layers (they send their b). Off: a group only works inside the layer that is playing.";
 function wireHelp(btn, box, title, text) {
   const b = $(btn), h = $(box); if (!b || !h) return;
   h.replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, title), el("button", { onclick: () => h.classList.add("hidden") }, "Close")), helpText(text));
