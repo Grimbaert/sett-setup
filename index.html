@@ -672,7 +672,8 @@ function renderMidi() {
 const EV_LABEL = { "-": "— (no line)", held: "held: on / off", onoff: "held: on / off", press: "press", release: "release", tap: "tap release", long: "long press",
   longrel: "long-press release", cont: "continuous", toe: "toe down", leavetoe: "leave toe", heel: "heel down", leaveheel: "leave heel",
   up: "passes a value ↑", down: "passes a value ↓", dtap: "double tap", zonein: "enters a zone", zoneout: "leaves a zone",
-  moveup: "starts moving ↑", movedown: "starts moving ↓", stop: "stops moving", stopup: "stops moving ↑", stopdown: "stops moving ↓" };
+  moveup: "starts moving ↑", movedown: "starts moving ↓", stop: "stops moving", stopup: "stops moving ↑", stopdown: "stops moving ↓",
+  toeheld: "held at the toe: on / off", heelheld: "held at the heel: on / off", zoneheld: "held in a zone: on / off" };
 const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes down: sends a\n- it comes up: sends b\nWith CC toggle it flips on the way down.",
   press: "The moment the switch goes down, every time. Never waits.", release: "The moment the switch comes up, every time, also after a long press.",
   tap: "On release, but only after a short press (shorter than the long-press time). Never after a long press.",
@@ -687,7 +688,11 @@ const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes
   moveup: "When the pedal starts moving toe-wards:\n- 3 steps from rest, or\n- 4 steps back after moving heel-wards\nOnce per movement; small jitter is ignored.",
   movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
   stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
-  stopup: "When a toe-wards movement ends:\n- the pedal rests, or\n- it turns back heel-wards (4 steps)", stopdown: "When a heel-wards movement ends:\n- the pedal rests, or\n- it turns back toe-wards (4 steps)" };
+  stopup: "When a toe-wards movement ends:\n- the pedal rests, or\n- it turns back heel-wards (4 steps)", stopdown: "When a heel-wards movement ends:\n- the pedal rests, or\n- it turns back toe-wards (4 steps)",
+  toeheld: "Two moments, like a held switch:\n- the pedal reaches the toe (past 97 %): sends a\n- it leaves the toe (below 90 %): sends b\nWorks with everything that has a 'while held': a layer that holds only at the toe, a generator that runs while held, a key held down, a note that sounds while there.",
+  heelheld: "The same at the heel:\n- below 3 % of the travel: sends a\n- back above 10 %: sends b",
+  zoneheld: "The same for the zone in \"At\" (from – to):\n- the pedal comes into the zone: sends a\n- it leaves the zone, at either edge: sends b\n2 steps of slack at the edges." };
+const HELD_EV = ["held", "onoff", "toeheld", "heelheld", "zoneheld"], ZONE_EV = ["zonein", "zoneout", "zoneheld"];   // 0.9.35
 const AC_ORDER = ["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "mmc", "songpos", "songsel", "panic", "key", "clock", "generator", "layer", "sendall"];   // 0.9.31: + transport, key   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
 const AC_LABEL = { "-": "—", cc14: "CC 14-bit", nrpn: "NRPN", pitchbend: "Pitch bend", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", noteon: "Note on", noteoff: "Note off", panic: "MIDI panic", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator", key: "Key (keyboard)", mmc: "MMC (transport)", songpos: "Song position", songsel: "Song select" };
 const AC_HELP = { cc14: "A CC at 14 bits (CC n + CC n+32): a (held: a, then b; continuous: a → b) in fine steps.", nrpn: "An NRPN parameter (0-16383) at 14 bits: a (held: a, then b; continuous: a → b).", pitchbend: "Pitch bend: up, down or both ways, depth a (127 = full bend).", cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
@@ -746,7 +751,7 @@ const AC_DOC = {
        "What it sends:\n- every continuous value\n- every toggle state\n- every switch that is held down\nFor when the computer or a plug-in has just been opened and doesn't know where the pedals are. Also in Menu › MIDI on the box, and as a button on \"Pedals now\".",
        "Example:\n- long press on SW1 ring → Send all states"],
   layer: ["Switches to another layer.",
-       "Where to:\n- A-H: that layer\n- next / previous: the next or previous layer in use\n- back: the layer before\nOn \"held: on / off\" the layer lasts only while the switch is down (a momentary layer). The box shows the letter on the main page and a short message when it changes. Pedals send their new lines at once.",
+       "Where to:\n- A-H: that layer\n- next / previous: the next or previous layer in use\n- back: the layer before\nOn \"held: on / off\" the layer lasts only while the switch is down (a momentary layer); on a pedal the same with \"held at the toe / heel / in a zone\". The box shows the letter on the main page and a short message when it changes. Pedals send their new lines at once.",
        "Examples:\n- SW1 tip: tap release → Layer next; long press → Layer A\n- one switch per layer"],
   clock: ["Controls the box's internal clock (MIDI › Clock set to internal).",
        "Choices:\n- start, stop, start / stop, continue: go to the clock ports with the clock\n- tap tempo: the average of the last taps (a pause of 2 s starts again)\n- set tempo: on a switch it jumps to one tempo; on a pedal (continuous) it sweeps from the first to the second tempo\nWhen the box follows another clock, or the clock is off, these lines do nothing: the other clock decides.",
@@ -755,7 +760,7 @@ const AC_DOC = {
        "Choices:\n- start\n- stop\n- continue\n- start / stop: each press the other one\nIt goes where the pedals' routing sends pedal messages, whatever the clock setting: for gear or software that listens to start / stop, also while the box follows another clock.",
        "Example:\n- SW1 ring: press → MIDI real-time start / stop"],
   key: ["Types a key on the computer: the box is also a USB keyboard (no driver needed). Pick the key and any of Ctrl, Shift, Alt (Option on a Mac) and Cmd (the Windows key on a PC).",
-       "What it does per event:\n- one-time event (press, tap release, long press …): taps the key once\n- held: on / off: the key stays down while the switch is down, so the computer repeats it like a held key\nThe key goes over USB only, not to the MIDI ports or the network. The keyboard can be switched off in Settings › Box (the box then shows up as MIDI only).\nThe box sends the key's place on the keyboard; the computer's layout decides the character. Set Settings › Box › Keyboard layout to the computer's layout (e.g. AZERTY Belgium) and the key list shows what each key types. On AZERTY the number keys type & é \" … : add Shift for the digit. A Mac may ask once to identify the keyboard: close that window. Not for \"continuous\".",
+       "What it does per event:\n- one-time event (press, tap release, long press …): taps the key once\n- held: on / off: the key stays down while the switch is down, so the computer repeats it like a held key (on a pedal: held at the toe / heel / in a zone)\nThe key goes over USB only, not to the MIDI ports or the network. The keyboard can be switched off in Settings › Box (the box then shows up as MIDI only).\nThe box sends the key's place on the keyboard; the computer's layout decides the character. Set Settings › Box › Keyboard layout to the computer's layout (e.g. AZERTY Belgium) and the key list shows what each key types. On AZERTY the number keys type & é \" … : add Shift for the digit. A Mac may ask once to identify the keyboard: close that window. Not for \"continuous\".",
        "Examples:\n- page turner: press → Right on one switch, press → Left on the other\n- record in a DAW: press → R; undo: long press → Cmd + Z\n- a free key for any app: press → F13"],
   mmc: ["Sends an MMC command (MIDI Machine Control, a short SysEx) to all devices: for recorders and DAWs that listen to MMC.",
        "Choices:\n- play\n- stop\n- play / stop: each press the other one\n- pause\n- record (punch in)\n- record off (punch out)\n- rewind\n- fast forward\nIt goes where the pedals' routing sends pedal messages (or the line's own out). In the DAW, switch on MMC input for the box's port. Not for \"continuous\".\nIn the common DAWs (check your version's manual):\n- Ableton Live: does not follow MMC by itself (only with a Max for Live device or a remote script). Use a CC line mapped to Live's play / stop / record buttons, or a Key line (Space = play / stop)\n- Logic Pro: Project Settings › Synchronization › MIDI › Listen to MMC Input (play, stop, record …)\n- Reaper: should follow MMC when the port is enabled for control messages (Preferences › MIDI devices)\n- Hardware recorders and many sequencers: MMC is what they are made for",
@@ -809,7 +814,7 @@ const KEY_MODS = ["Ctrl", "Shift", "Alt", "Cmd"];
 const keyLabel = (code, mods) => [...KEY_MODS.filter((_, b) => (mods >> b) & 1), ...(code ? [KEY_NAME[code] || `key ${code}`] : [])].join(" + ") || "—";
 const LAYER_TARGET = ["A", "B", "C", "D", "E", "F", "G", "H", "next", "previous", "back"];
 const SW_EVENTS = ["held", "onoff", "press", "release", "tap", "dtap", "long", "longrel"],
-  PEDAL_EVENTS = ["cont", "toe", "leavetoe", "heel", "leaveheel", "up", "down", "zonein", "zoneout", "moveup", "movedown", "stop", "stopup", "stopdown"];
+  PEDAL_EVENTS = ["cont", "toe", "leavetoe", "toeheld", "heel", "leaveheel", "heelheld", "up", "down", "zonein", "zoneout", "zoneheld", "moveup", "movedown", "stop", "stopup", "stopdown"];
 const TPL_LABEL = { standard: "standard", "heel off": "heel off", "toe switch": "toe switch", crossfade: "crossfade", "tap/long": "tap / long press", "press/rel": "press / release", toggle: "toggle", clear: "clear all" };
 function lineLabels() {
   const p = P(0x0400); if (!p) return { ev: [], ac: [], cv: [] };
@@ -1003,7 +1008,7 @@ function renderInputs(force) {
   const free = [...Array(8).keys()].filter(k => !used.includes(k));
   if (extraRow >= 0 && used.includes(extraRow)) extraRow = -1;
   const rowsShown = [...used, ...(extraRow >= 0 ? [extraRow] : [])].sort((a, b) => a - b);
-  const AT_EV = ["up", "down", "zonein", "zoneout"], hasDelay = nb >= 13;
+  const AT_EV = ["up", "down", ...ZONE_EV], hasDelay = nb >= 13;
   const hasOut = hasDelay && P(0x0501) != null; const hasGlide = hasDelay && fwNum >= 928;   // 0.9.28   // 0.9.23: per-line output (firmware with ports)
   const needAt = !sw && rowsShown.some(k => AT_EV.includes(ev[lineAt(k)[0]]));
   // 0.9.29 (Roel: layout B): one row per line for what it does; channel, out, glide and delay in a details row per line
@@ -1015,7 +1020,7 @@ function renderInputs(force) {
     const evName = ev[v[0]] || "-", acName = ac[v[1]] || "-";
     const evOk = n => allowed.includes(n) && (n !== "onoff" || evName === "onoff") && ev.indexOf(n) > 0, evo = ns => ns.filter(evOk).map(n => [ev.indexOf(n), EV_LABEL[n] || n]);
     const evSel = el("select", { class: "ev", "aria-label": "Event" }, el("option", { value: 0 }, EV_LABEL["-"]), ...grouped(sw ? [["Down and up", evo(["held", "onoff", "press", "release"])], ["Short presses", evo(["tap", "dtap"])], ["Long press", evo(["long", "longrel"])]]
-      : [["Following the pedal", evo(["cont"])], ["At the ends", evo(["toe", "leavetoe", "heel", "leaveheel"])], ["At a value", evo(["up", "down", "zonein", "zoneout"])], ["Movement", evo(["moveup", "movedown", "stop", "stopup", "stopdown"])]]));
+      : [["Following the pedal", evo(["cont"])], ["At the ends", evo(["toe", "leavetoe", "heel", "leaveheel"])], ["Held at an end or in a zone", evo(["toeheld", "heelheld", "zoneheld"])], ["At a value", evo(["up", "down", "zonein", "zoneout"])], ["Movement", evo(["moveup", "movedown", "stop", "stopup", "stopdown"])]]));
     evSel.value = v[0];
     const aco = ns => ns.map(n => ac.indexOf(n)).filter(i => i > 0).map(i => [i, AC_LABEL[ac[i]] || ac[i]]);
     const contEv = evName === "cont", contOk = n => !contEv || AC_CONT.includes(n);   // 0.9.20: "continuous" only offers what works on it
@@ -1025,7 +1030,7 @@ function renderInputs(force) {
     const isLayer = acName === "layer", isClock = acName === "clock", isRt = acName === "realtime", isGen = acName === "generator";
     const isNoteOn = acName === "noteon", isNoteOff = acName === "noteoff";   // 0.9.24
     const isKey = acName === "key", isMmc = acName === "mmc", isSpos = acName === "songpos", isSsel = acName === "songsel";   // 0.9.31
-    const isNote = acName === "note", isPc = acName === "pc" || isNoteOff || isSsel, isAll = acName === "sendall" || acName === "panic" || isLayer || isClock || isRt || isGen || isKey || isMmc || isSpos, isZone = evName === "zonein" || evName === "zoneout";
+    const isNote = acName === "note", isPc = acName === "pc" || isNoteOff || isSsel, isAll = acName === "sendall" || acName === "panic" || isLayer || isClock || isRt || isGen || isKey || isMmc || isSpos, isZone = ZONE_EV.includes(evName);
     const anyNote = isNote || isNoteOn || isNoteOff;
     const isPb = acName === "pitchbend", isCc14 = acName === "cc14", isNrpn = acName === "nrpn";   // 0.9.27
     const cc = num(v[2], 0, isCc14 ? 31 : 127, anyNote ? "Note number" : isSsel ? "Song" : isPc ? "Program" : isCc14 ? "CC number (0-31)" : "CC number"), a = num(v[3], 0, 127, isNote || isNoteOn ? "Velocity" : isPb ? "Depth" : "First value"),
@@ -1058,7 +1063,7 @@ function renderInputs(force) {
     outSel.value = v[7] || 0; outSel.title = "routing = as MIDI › Routing sends the pedals; or this port only";
     const empty = !v[0];
     for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay, outSel]) f.disabled = empty;
-    const heldEv = evName === "held" || evName === "onoff";
+    const heldEv = HELD_EV.includes(evName);
     const two = isNoteOn || isPb ? false : isNote ? !heldEv : (heldEv || evName === "cont" || acName === "cctoggle" || acName === "ccpulse");
     const sep = isNote ? "len" : evName === "cont" ? "→" : acName === "ccpulse" ? "then" : "/";
     const save = async (fresh) => {
@@ -1070,10 +1075,10 @@ function renderInputs(force) {
         else if (evName !== "cont") nv[8] = 0;
       }
       if (fresh && nv[0] && !v[0]) {            // a new line: sensible values to start from
-        const name = ev[nv[0]], z = name === "zonein" || name === "zoneout";
+        const name = ev[nv[0]], z = ZONE_EV.includes(name);
         nv = [nv[0], 1, (sw ? (lineInput < 12 ? 38 + lineInput : 28 + lineInput) : 21 + lineInput), name === "cont" ? 0 : 127, name === "cont" ? 127 : 0, 0, z ? 40 : 64, 0, 0, 8, z ? 90 : 127, 0, 0];
       }
-      if (fresh && nv[0] && v[0] && ["zonein", "zoneout"].includes(ev[nv[0]]) && !["zonein", "zoneout"].includes(evName)) { nv[6] = 40; nv[10] = 90; }
+      if (fresh && nv[0] && v[0] && ZONE_EV.includes(ev[nv[0]]) && !ZONE_EV.includes(evName)) { nv[6] = 40; nv[10] = 90; }
       if (ev[nv[0]] === "cont" && !AC_CONT.includes(ac[nv[1]])) nv[1] = ac.indexOf("cc");   // 0.9.20: to "continuous": an action that works there
       const toCont = ev[nv[0]] === "cont", wasCont = evName === "cont";
       if (toCont !== wasCont && ac[nv[1]] === "generator" && acName === "generator") { nv[3] = toCont ? 9 : 2; nv[4] = toCont ? 1 : 0; }   // scrub <-> start / stop
@@ -1089,7 +1094,7 @@ function renderInputs(force) {
       if (ac[nv[1]] === "mmc" && acName !== "mmc") nv[2] = 2;            // play / stop
       if (ac[nv[1]] === "songpos" && acName !== "songpos") { nv[2] = 0; nv[3] = 1; nv[6] = 0; }   // bar 1 (the start)
       if (ac[nv[1]] === "songsel" && acName !== "songsel") nv[2] = 0;
-      if (ac[nv[1]] === "generator" && (acName !== "generator" || fresh)) { nv[2] = acName === "generator" ? Math.min(nv[2], 3) : 0; nv[3] = ev[nv[0]] === "cont" ? 9 : (ev[nv[0]] === "held" || ev[nv[0]] === "onoff") ? 3 : 2; nv[4] = nv[3] === 9 ? 1 : 0; }   // 0.9.15: G1, start / stop (pedal: scrub)
+      if (ac[nv[1]] === "generator" && (acName !== "generator" || fresh)) { nv[2] = acName === "generator" ? Math.min(nv[2], 3) : 0; nv[3] = ev[nv[0]] === "cont" ? 9 : HELD_EV.includes(ev[nv[0]]) ? 3 : 2; nv[4] = nv[3] === 9 ? 1 : 0; }   // 0.9.15: G1, start / stop (pedal: scrub)
       if (ac[nv[1]] === "clock" && acName !== "clock") {  // a new "MIDI clock" line: start / stop (continuous: set tempo 60 -> 180)
         if (ev[nv[0]] === "cont") { nv[2] = 5; nv[3] = 60; nv[6] = 0; nv[4] = 180 & 127; nv[10] = 180 >> 7; } else nv[2] = 2;
       }
@@ -1135,7 +1140,7 @@ function renderInputs(force) {
     gsel.onchange = () => { cc.value = gsel.value; save(false); };
     const gmo = qs => qs.map(q => [q, GEN_MODE[q]]), RUN = [0, 12, 2, 11, 1], STEP = [4, 5, 6, 7];
     const gmode = el("select", { class: "ac", "aria-label": "What the generator does" }, ...grouped(evName === "cont" ? [["Pedal", gmo([9])]]
-      : heldEv ? [["While held", [[3, GEN_MODE[3]], [10, GEN_MODE[10]], [8, "hold while held"]]], ["When pressed", gmo([...RUN, ...STEP])]]
+      : heldEv ? [["While held", [[3, GEN_MODE[3]], [10, GEN_MODE[10]], [8, "hold while held"]]], [sw ? "When pressed" : "When it starts", gmo([...RUN, ...STEP])]]
       : [["Run", gmo(RUN)], ["Step", gmo(STEP)], ["Freeze", gmo([8])], ["", v[3] === 3 || v[3] === 10 ? gmo([v[3]]) : []]])); gmode.value = Math.min(v[3], 12); gmode.disabled = empty;
     gmode.onchange = () => { a.value = gmode.value; if (+gmode.value === 9 && !(+b.value >= 1 && +b.value <= 8)) b.value = 1; save(false); };
     const gmul = el("select", { class: "ac", "aria-label": "Cycles per pedal sweep" }, ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => el("option", { value: n }, "×" + n))); gmul.value = Math.max(1, Math.min(8, v[4] || 1)); gmul.disabled = empty;
@@ -1533,7 +1538,7 @@ function renderLayers() {
     pick.push(el("div", { class: "helpbox" + (pickupHelpOpen ? "" : " hidden"), id: "pickupHelp", role: "dialog", "aria-label": "What pick-up does", style: "margin:0 0 12px" },
       el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "Pedals after a layer change"),
         el("button", { onclick: () => { pickupHelpOpen = false; $("pickupHelp").classList.add("hidden"); } }, "Close")),
-      helpText("After a layer change a pedal can be somewhere else than where its CC was left. What a continuous CC line does then:\n- off (jump): sends the pedal's position at once; the value jumps\n- pick-up: sends nothing until the pedal reaches the value the box last sent on that CC and channel (or moves fast past it), then follows\n- value scaling: starts from the old value and moves at once, in proportion: from where the pedal is to the toe it goes from the old value to the top of the line's range, to the heel down to the bottom; at the toe or heel both meet and the line follows the pedal again. If the old value is already at the bottom (or top), moving further that way does nothing until you turn back\nSend all states sends everything at once, also pedals that are still waiting or scaling. A CC the box hasn't sent yet just follows the pedal.")));
+      helpText("After a layer change a pedal can be somewhere else than where its CC was left. What a continuous CC line does then:\n- off (jump): sends the pedal's position at once; the value jumps\n- pick-up: sends nothing until the pedal reaches the value the box last sent on that CC and channel (or moves fast past it), then follows. While a pedal waits, the box shows the old value with an arrow (▲ move toe-wards, ▼ heel-wards) and a notch in the pedal's bar where it will pick up\n- value scaling: starts from the old value and moves at once, in proportion: from where the pedal is to the toe it goes from the old value to the top of the line's range, to the heel down to the bottom; at the toe or heel both meet and the line follows the pedal again. If the old value is already at the bottom (or top), moving further that way does nothing until you turn back\nSend all states sends everything at once, also pedals that are still waiting or scaling. A CC the box hasn't sent yet just follows the pedal.\nA pedal that doesn't move after the change: with off its new CC goes out at once; with pick-up only a CC the box hasn't sent yet goes out at once; with value scaling nothing goes out until it moves.")));
   }
   ui.replaceChildren(el("div", { class: "row", id: "layerPills" }, ...pills), card, ...pick,
     el("div", { style: "overflow-x:auto" }, el("table", { id: "layerTable" }, ...tr)),
