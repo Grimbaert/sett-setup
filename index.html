@@ -452,7 +452,11 @@ const NAV = [["live", "Pedals now", ""], ["inputs", "Inputs & lines", ""], ["lay
              ["midi", "MIDI, ports & routing", ""], ["settings", "Settings & network", ""], ["backup", "Backup & updates", ""]];   // 0.9.32: Roel's order
 let section = "live";
 let lineInput = 0;          // input shown in Inputs (0-3 PEDAL n expression, 4-11 PEDAL tip / ring as switch, 12-13 SW 1)
-let liveType = [0, 0, 0, 0], liveSw1 = 0;
+let liveType = [0, 0, 0, 0], liveSw1 = 0, contactDirty = false;
+function refreshContact() {                       // 0.9.38: the contact's rest state can change (plug-in, first press)
+  contactDirty = false; const p = P(0x0302), t = $("infoContact"); if (!p || !t || lineInput < 4) return;
+  getValue(p, lineInput).then(v => { values[0x0302][lineInput] = v; t.textContent = ["—", "normally open", "normally closed", "closed at plug-in: not pressed yet (normally closed), or a mono (TS) plug without a ring"][v] || "—"; });
+}
 let extraRow = -1;          // "+ Add line": the empty line slot shown for a new line
 let sent = [];              // Pedals now: last messages the box reports (NOTIFY last CC / value)
 function field(label, ctl) { return el("div", { class: "field" }, el("span", {}, label), ctl); }
@@ -486,7 +490,7 @@ function render() {
   renderInputs();
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
-  const known = new Set([0x0300, 0x0301, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
+  const known = new Set([0x0300, 0x0301, 0x0302, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
     0x0108, 0x0109, 0x010A, 0x010B, 0x010C, 0x010D, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814, 0x0900, 0x0901, 0x0902, 0x0903, 0x0904, 0x0905, 0x0906, 0x0907, 0x0910, 0x0911]);   // 0.9.31: curves (own section)   // 0.9.16: generators (own section)
   const LABEL = { 0x0021: "Keyboard layout", 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages", 0x0016: "Clock messages", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
@@ -942,7 +946,11 @@ function renderInfo() {
     $("pedalHelp").classList.add("hidden");
     card.push(el("div", { class: "cap" }, "The switch itself · belongs to the jack"));
     card.push(el("div", { class: "kv" }, el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now),
-      el("span", {}, "This contact"), el("span", {}, i >= 12 ? (i === 12 ? "tip" : "ring") : (i & 1 ? "ring" : "tip"))));
+      el("span", {}, "This contact"), el("span", {}, i >= 12 ? (i === 12 ? "tip" : "ring") : (i & 1 ? "ring" : "tip")),
+      ...(P(0x0302) ? [el("span", {}, "Contact at rest"), el("span", { id: "infoContact" }, "…")] : [])));
+    const pcn = P(0x0302);                         // 0.9.38: normally open / closed, as the box registered it at plug-in
+    if (pcn) getValue(pcn, i).then(v => { values[0x0302][i] = v; const t = $("infoContact"); if (t && lineInput === i)
+      t.textContent = ["—", "normally open", "normally closed", "closed at plug-in: not pressed yet (normally closed), or a mono (TS) plug without a ring"][v] || "—"; });
     card.push(el("div", { class: "note" }, i < 12 ? "A switch pedal gives two inputs, tip and ring (a single switch uses the tip). " : "SW 1 takes a footswitch only. ",
       "Momentary or toggle is chosen per line: \"held: on / off\" or \"CC toggle\"."));
   }
@@ -1543,7 +1551,7 @@ function renderLayers() {
     pick.push(el("div", { class: "helpbox" + (pickupHelpOpen ? "" : " hidden"), id: "pickupHelp", role: "dialog", "aria-label": "What pick-up does", style: "margin:0 0 12px" },
       el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "Pedals after a layer change"),
         el("button", { onclick: () => { pickupHelpOpen = false; $("pickupHelp").classList.add("hidden"); } }, "Close")),
-      helpText("After a layer change a pedal can be somewhere else than where its CC was left. What a continuous CC line does then:\n- off (jump): sends the pedal's position at once; the value jumps\n- pick-up: sends nothing until the pedal reaches the value the box last sent on that CC and channel (or moves fast past it), then follows. While a pedal waits, the box shows the old value with an arrow (▲ move toe-wards, ▼ heel-wards) and a notch in the pedal's bar where it will pick up\n- value scaling: starts from the old value and moves at once, in proportion: from where the pedal is to the toe it goes from the old value to the top of the line's range, to the heel down to the bottom; at the toe or heel both meet and the line follows the pedal again. If the old value is already at the bottom (or top), moving further that way does nothing until you turn back\nSend all states sends everything at once, also pedals that are still waiting or scaling. A CC the box hasn't sent yet just follows the pedal.\nA pedal that doesn't move after the change: with off its new CC goes out at once; with pick-up only a CC the box hasn't sent yet goes out at once; with value scaling nothing goes out until it moves.")));
+      helpText("After a layer change a pedal can be somewhere else than where its CC was left. What a continuous CC line does then:\n- off (jump): sends the pedal's position at once; the value jumps\n- pick-up: sends nothing until the pedal reaches the value the box last sent on that CC and channel (or moves fast past it), then follows. While a pedal waits, the box shows the old value with an arrow (▲ move toe-wards, ▼ heel-wards) and a notch in the pedal's bar where it will pick up\n- value scaling: starts from the old value and moves at once, in proportion: from where the pedal is to the toe it goes from the old value to the top of the line's range, to the heel down to the bottom; at the toe or heel both meet and the line follows the pedal again. If the old value is already at the bottom (or top), moving further that way does nothing until you turn back. While a line scales, the box shows the value it sends with ▲ / ▼ for the way(s) that still change it; the value blinks while moving the pedal changes nothing\nSend all states sends everything at once, also pedals that are still waiting or scaling. A CC the box hasn't sent yet just follows the pedal.\nA pedal that doesn't move after the change: with off its new CC goes out at once; with pick-up only a CC the box hasn't sent yet goes out at once; with value scaling nothing goes out until it moves.")));
   }
   const ptg = P(0x0607);                           // 0.9.36 toggle groups across layers
   if (ptg) {
@@ -1568,7 +1576,7 @@ function notify(r) {
   for (let j = 0; j < 4; j++) {
     const type = r.b(), v = r.w(), sw = r.b();
     const key = `${type}:${v}:${sw}`; const box = $(`live${j}`); if (!box) continue;
-    if (lastLive[j] !== undefined && lastLive[j] !== key) flash(box);
+    if (lastLive[j] !== undefined && lastLive[j] !== key) { flash(box); if (lineInput >= 4 && lineInput < 12 && (lineInput - 4) >> 1 === j) contactDirty = true; }
     lastLive[j] = key;
     if (liveType[j] !== type) { liveType[j] = type; const pn = $(`pickNow${j}`); if (pn) pn.textContent = ["empty", "…", "switch", "expression"][type];
       const cur = lineInput < 4 ? lineInput : lineInput < 12 ? (lineInput - 4) >> 1 : -1; if (cur === j && $("infoNow")) $("infoNow").textContent = TYPE_NAME[type]; }
@@ -1582,8 +1590,9 @@ function notify(r) {
   const s1 = r.b(); const box = $("live4");
   if ((liveSw1 & 4) !== (s1 & 4)) { const pn = $("pickNow4"); if (pn) pn.textContent = s1 & 4 ? "switch" : "empty"; if (lineInput >= 12 && $("infoNow")) $("infoNow").textContent = s1 & 4 ? "switch" : "nothing plugged in"; }
   liveSw1 = s1;
+  if (contactDirty) setTimeout(refreshContact, 150);
   if (box) {
-    const key = String(s1); if (lastLive[4] !== undefined && lastLive[4] !== key) flash(box); lastLive[4] = key;
+    const key = String(s1); if (lastLive[4] !== undefined && lastLive[4] !== key) { flash(box); if (lineInput >= 12) contactDirty = true; } lastLive[4] = key;
     $("liveV4").innerHTML = s1 & 4 ? `<div style="margin-top:6px"><span class="sw ${s1 & 1 ? "on" : ""}"></span>tip <span class="sw ${s1 & 2 ? "on" : ""}" style="margin-left:8px"></span>ring</div>` : `<span class="hint">empty</span>`;
   }
   // the last message the box sent (any line): "Sent" list on Pedals now
