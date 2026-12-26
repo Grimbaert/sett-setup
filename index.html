@@ -713,8 +713,8 @@ const AC_DOC = {
        "What it sends per event:\n- one-time event (press, tap release, toe down …): a\n- held: on / off: a when the switch goes down, b when it comes up\n- continuous: follows the pedal from a (heel) to b (toe) through the line's curve; b smaller than a reverses it",
        "Examples:\n- expression to a filter: continuous → CC 74, 0 → 127\n- a momentary effect: held → CC 80, 127 / 0"],
   cctoggle: ["Remembers on / off: each time the event happens it sends the other value (a, b, a, b …).",
-       "Good to know:\n- use it on \"press\" for a switch that latches\n- the box's LED and display show the toggle state\n- on \"held\" it flips when the switch goes down\n- unplugging the switch while on sends b\n- not for \"continuous\"",
-       "Example:\n- a looper or a bypass on one switch: press → CC toggle 85, 127 / 0"],
+       "Good to know:\n- use it on \"press\" for a switch that latches\n- the box's LED and display show the toggle state\n- on \"held\" it flips when the switch goes down\n- unplugging the switch while on sends b\n- not for \"continuous\"\nToggle groups (group 1-8, next to the values): turning one CC toggle on turns the others in the same group off (they send their b), like radio buttons. Pressing the one that is on turns it off as usual. Works across switches and lines.",
+       "Examples:\n- a looper or a bypass on one switch: press → CC toggle 85, 127 / 0\n- three amp channels on three switches: each press → CC toggle (own CC), 127 / 0, group 1: only one channel is on"],
   ccpulse: ["Sends a, then b 50 ms later: a short button press for the computer.",
        "For software that reacts to a CC as a button and needs it released again: one event gives a complete press and release. Not for \"continuous\".",
        "Example:\n- next marker or next scene: tap release → CC pulse 40, 127 then 0"],
@@ -1044,6 +1044,10 @@ function renderInputs(force) {
     const ch = el("select", { class: "ch", "aria-label": "Channel" }, el("option", { value: 0 }, "global"), ...Array.from({ length: 16 }, (_, i) => el("option", { value: i + 1 }, i + 1))); ch.value = v[5];
     const cvo = idxs => idxs.map(i => [i, /^c\d$/.test(cv[i]) ? curveLabel(+cv[i].slice(1) - 1) : cv[i] === "steps" ? "steps…" : cv[i]]);   // 0.9.31: C1-C4 with their names
     const cvAll = cv.map((_, i) => i), cvOwn = cvAll.filter(i => /^c\d$/.test(cv[i]));
+    // 0.9.34 toggle group (CC toggle on a switch event): one on turns the others in the group off
+    const hasTGroups = fwNum >= 934, tgOn = hasTGroups && acName === "cctoggle" && evName !== "cont";
+    const tgSel = el("select", { "aria-label": "Toggle group", class: "tgroup", title: "Toggle group: turning this one on turns the others in the group off" }, el("option", { value: 0 }, "no group"), ...[1, 2, 3, 4, 5, 6, 7, 8].map(g => el("option", { value: g }, `group ${g}`)));
+    tgSel.value = tgOn && v[8] <= 8 ? v[8] : 0; tgSel.onchange = () => save(false);
     const cvSel = el("select", { class: "cv", "aria-label": "Curve" }, ...(cvOwn.length ? grouped([["Built in", cvo(cvAll.filter(i => !cvOwn.includes(i)))], ["Your curves (section Curves)", cvo(cvOwn)]]) : cvo(cvAll).map(([i, t]) => el("option", { value: i }, t)))); cvSel.value = v[8] ?? 0;
     const steps = num(v[9] || 8, 2, 32, "Number of steps"); steps.title = "number of steps (2-32)"; steps.style.width = "3.6em";
     // 0.9.23: Out = the routing of "Pedals / switches", or one port only
@@ -1061,6 +1065,10 @@ function renderInputs(force) {
       const ds = Math.max(0, Math.min(500, Math.round((+delay.value || 0) / 10)));
       const gbits = hasGlide ? ((+glSel.value & 15) << 2) | (+glShape.value ? 0x40 : 0) : 0;
       let nv = [+evSel.value, +acSel.value || 1, +cc.value | 0, +a.value | 0, +b.value | 0, +ch.value, +at.value | 0, +outSel.value | 0, +cvSel.value | 0, +steps.value | 0, +hi.value | 0, ds & 0x7F, (ds >> 7) | gbits];
+      if (hasTGroups) {                         // 0.9.34: off the continuous lines the curve byte is a CC toggle's group (else 0)
+        if (ev[nv[0]] !== "cont") nv[8] = ac[nv[1]] === "cctoggle" ? +tgSel.value : 0;
+        else if (evName !== "cont") nv[8] = 0;
+      }
       if (fresh && nv[0] && !v[0]) {            // a new line: sensible values to start from
         const name = ev[nv[0]], z = name === "zonein" || name === "zoneout";
         nv = [nv[0], 1, (sw ? (lineInput < 12 ? 38 + lineInput : 28 + lineInput) : 21 + lineInput), name === "cont" ? 0 : 127, name === "cont" ? 127 : 0, 0, z ? 40 : 64, 0, 0, 8, z ? 90 : 127, 0, 0];
@@ -1104,7 +1112,8 @@ function renderInputs(force) {
     const bpmSave = () => { const t1 = Math.max(30, Math.min(300, +bpm1.value | 0)), t2 = Math.max(30, Math.min(300, +bpm2.value | 0)); a.value = t1 & 127; at.value = t1 >> 7; b.value = t2 & 127; hi.value = t2 >> 7; save(false); };
     bpm1.onchange = bpm2.onchange = bpmSave;
     const clockVals = isClock && v[2] === 5 ? (evName === "cont" ? [bpm1, " ", el("span", { class: "hint" }, "→"), " ", bpm2, " ", el("span", { class: "hint" }, "BPM")] : [bpm1, " ", el("span", { class: "hint" }, "BPM")]) : [];
-    const vals = el("td", { style: "white-space:nowrap" }, ...(isClock ? clockVals : isPc || isAll ? [] : [a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : [])]));
+    tgSel.disabled = empty;
+    const vals = el("td", { style: "white-space:nowrap" }, ...(isClock ? clockVals : isPc || isAll ? [] : [a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : [])]), ...(tgOn ? [" ", tgSel] : []));
     const users = empty || !CC_ACTIONS.includes(acName) ? [] : ccUsers(v[2], effCh(v), lineInput);
     const tgt = el("select", { class: "ac", "aria-label": "Layer to go to" }, ...grouped([["Layer", [0, 1, 2, 3, 4, 5, 6, 7].map(q => [q, LAYER_TARGET[q]])], ["Move", [8, 9, 10].map(q => [q, LAYER_TARGET[q]])]])); tgt.value = Math.min(v[2], 10); tgt.disabled = empty;
     tgt.onchange = () => { cc.value = tgt.value; save(false); };
