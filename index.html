@@ -57,10 +57,13 @@
   .kv3 .hint { font-size:14px; color:inherit; }
   .btnDet { font-size:12px; height:28px; padding:0 8px; white-space:nowrap; max-width:22em; overflow:hidden; text-overflow:ellipsis; }
   #lines tr.detrow td { padding-top:0; border-top:0; }
-  .kvp { display:grid; grid-template-columns:auto auto 1fr; gap:6px 12px; align-items:center; font-size:14px; }
-  .kvp > span { min-height:36px; display:flex; align-items:center; } .kvp select.narrow { width:5.6em; } .kvp > span:nth-child(odd):not(.respPic) { color:var(--mute); }
+  .kvp { display:grid; grid-template-columns:auto auto auto auto 1fr; gap:6px 14px; align-items:center; font-size:14px; }   /* 0.9.36: two columns of four + the picture */
+  .kvp > .c2 { padding-left:18px; }
+  .namecard { display:grid; grid-template-columns:auto minmax(160px, 280px) 1fr; gap:6px 16px; align-items:center; }
+  .namecard .nmLbl { color:var(--mute); font-size:14px; } .namecard .note { margin:0; }
+  .kvp > span { min-height:36px; display:flex; align-items:center; } .kvp select.narrow { width:5.6em; } .kvp > span.lb { color:var(--mute); }
   .kvp .lbl2 { flex-direction:column; align-items:flex-start; justify-content:center; line-height:1.3; } .kvp .lbl2 small { color:var(--ink, inherit); font-size:12px; }
-  .kvp .respPic { align-self:end; } .kvp .respPic svg { width:78px; height:78px; }
+  .kvp .respPic { align-self:center; } .kvp .respPic svg { width:78px; height:78px; }
   .kv3 { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; align-items:center; font-size:14px; } .kv3 > span:nth-child(odd) { color:var(--mute); } .kv3 > * { min-height:36px; display:flex; align-items:center; }
   .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; } .kv > span:nth-child(odd) { color:var(--mute); }
   .hint { color:var(--mute); font-size:13px; }
@@ -156,11 +159,9 @@
       <h2>Inputs</h2>
       <p class="lead">Each input: a name, what the box knows about the pedal or switch, and its lines (what it sends).</p>
       <div class="jacks" id="jackPick"></div>
-      <div class="grid" style="margin-bottom:16px">
-        <div class="card"><div class="cap">Name</div><div id="inName"></div><div class="note">Shown big in the stage view and on the main page (first 6 characters). Up to 10 characters.</div></div>
-        <div class="card" id="inInfo"></div>
-      </div>
-      <div class="helpbox hidden" id="pedalHelp" role="dialog" aria-label="What the pedal settings do" style="margin:-4px 0 16px"></div>
+      <div class="card" id="inInfo" style="margin-bottom:12px"></div>
+      <div class="helpbox hidden" id="pedalHelp" role="dialog" aria-label="What the pedal settings do" style="margin:0 0 12px"></div>
+      <div class="card namecard" style="margin-bottom:16px"><span class="nmLbl">Name</span><div id="inName"></div><div class="note">Shown big in the stage view and on the main page (first 6 characters). Up to 10 characters.</div></div>
       <div class="linesbox">
         <div class="head">
           <h3 id="linesTitle" style="margin:0">Lines</h3>
@@ -672,8 +673,7 @@ function renderMidi() {
 const EV_LABEL = { "-": "— (no line)", held: "held: on / off", onoff: "held: on / off", press: "press", release: "release", tap: "tap release", long: "long press",
   longrel: "long-press release", cont: "continuous", toe: "toe down", leavetoe: "leave toe", heel: "heel down", leaveheel: "leave heel",
   up: "passes a value ↑", down: "passes a value ↓", dtap: "double tap", zonein: "enters a zone", zoneout: "leaves a zone",
-  moveup: "starts moving ↑", movedown: "starts moving ↓", stop: "stops moving", stopup: "stops moving ↑", stopdown: "stops moving ↓",
-  toeheld: "held at the toe: on / off", heelheld: "held at the heel: on / off", zoneheld: "held in a zone: on / off" };
+  moveup: "starts moving ↑", movedown: "starts moving ↓", stop: "stops moving", stopup: "stops moving ↑", stopdown: "stops moving ↓" };
 const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes down: sends a\n- it comes up: sends b\nWith CC toggle it flips on the way down.",
   press: "The moment the switch goes down, every time. Never waits.", release: "The moment the switch comes up, every time, also after a long press.",
   tap: "On release, but only after a short press (shorter than the long-press time). Never after a long press.",
@@ -683,16 +683,13 @@ const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes
   heel: "Below 3 % of the travel.", leaveheel: "Back above 10 % after the heel.",
   up: "When the pedal crosses the value in \"At\" going up (2 steps of hysteresis).", down: "When the pedal crosses the value in \"At\" going down.",
   dtap: "Two short presses within 350 ms.\nWith a double-tap line on the switch, a single tap release waits those 350 ms to be sure it was only one.",
-  zonein: "When the pedal comes into the zone in \"At\" (from – to), from either side. 2 steps of slack at the edges.",
+  zonein: "When the pedal comes into the zone in \"At\" (from – to), from either side. 2 steps of slack at the edges. With CC toggle: on in the zone, off when it leaves.",
   zoneout: "When the pedal leaves that zone, at either edge.",
   moveup: "When the pedal starts moving toe-wards:\n- 3 steps from rest, or\n- 4 steps back after moving heel-wards\nOnce per movement; small jitter is ignored.",
   movedown: "When the pedal starts moving heel-wards (3 steps), once per movement.",
   stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
-  stopup: "When a toe-wards movement ends:\n- the pedal rests, or\n- it turns back heel-wards (4 steps)", stopdown: "When a heel-wards movement ends:\n- the pedal rests, or\n- it turns back toe-wards (4 steps)",
-  toeheld: "Two moments, like a held switch:\n- the pedal reaches the toe (past 97 %): sends a\n- it leaves the toe (below 90 %): sends b\nWorks with everything that has a 'while held': a layer that holds only at the toe, a generator that runs while held, a key held down, a note that sounds while there.",
-  heelheld: "The same at the heel:\n- below 3 % of the travel: sends a\n- back above 10 %: sends b",
-  zoneheld: "The same for the zone in \"At\" (from – to):\n- the pedal comes into the zone: sends a\n- it leaves the zone, at either edge: sends b\n2 steps of slack at the edges." };
-const HELD_EV = ["held", "onoff", "toeheld", "heelheld", "zoneheld"], ZONE_EV = ["zonein", "zoneout", "zoneheld"];   // 0.9.35
+  stopup: "When a toe-wards movement ends:\n- the pedal rests, or\n- it turns back heel-wards (4 steps)", stopdown: "When a heel-wards movement ends:\n- the pedal rests, or\n- it turns back toe-wards (4 steps)" };
+const HELD_EV = ["held", "onoff"], ZONE_EV = ["zonein", "zoneout"];
 const AC_ORDER = ["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "mmc", "songpos", "songsel", "panic", "key", "clock", "generator", "layer", "sendall"];   // 0.9.31: + transport, key   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
 const AC_LABEL = { "-": "—", cc14: "CC 14-bit", nrpn: "NRPN", pitchbend: "Pitch bend", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", noteon: "Note on", noteoff: "Note off", panic: "MIDI panic", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator", key: "Key (keyboard)", mmc: "MMC (transport)", songpos: "Song position", songsel: "Song select" };
 const AC_HELP = { cc14: "A CC at 14 bits (CC n + CC n+32): a (held: a, then b; continuous: a → b) in fine steps.", nrpn: "An NRPN parameter (0-16383) at 14 bits: a (held: a, then b; continuous: a → b).", pitchbend: "Pitch bend: up, down or both ways, depth a (127 = full bend).", cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
@@ -718,8 +715,8 @@ const AC_DOC = {
        "What it sends per event:\n- one-time event (press, tap release, toe down …): a\n- held: on / off: a when the switch goes down, b when it comes up\n- continuous: follows the pedal from a (heel) to b (toe) through the line's curve; b smaller than a reverses it",
        "Examples:\n- expression to a filter: continuous → CC 74, 0 → 127\n- a momentary effect: held → CC 80, 127 / 0"],
   cctoggle: ["Remembers on / off: each time the event happens it sends the other value (a, b, a, b …).",
-       "Good to know:\n- use it on \"press\" for a switch that latches\n- the box's LED and display show the toggle state\n- on \"held\" it flips when the switch goes down\n- unplugging the switch while on sends b\n- not for \"continuous\"\nToggle groups (group 1-8, next to the values): turning one CC toggle on turns the others in the same group off (they send their b), like radio buttons. Pressing the one that is on turns it off as usual. Works across switches and lines.",
-       "Examples:\n- a looper or a bypass on one switch: press → CC toggle 85, 127 / 0\n- three amp channels on three switches: each press → CC toggle (own CC), 127 / 0, group 1: only one channel is on"],
+       "Good to know:\n- use it on \"press\" for a switch that latches\n- the box's LED and display show the toggle state\n- on \"held\" it flips when the switch goes down\n- unplugging the switch while on sends b\n- not for \"continuous\"\nToggle groups (group 1-8, next to the values): turning one CC toggle on turns the others in the same group off (they send their b), like radio buttons. Pressing the one that is on turns it off as usual. Works across switches, pedals and lines, and across layers (Layers › Toggle groups across layers; per group, on by default).\nOn a pedal's \"enters a zone\" it is on while the pedal is in the zone: a on entering, b on leaving. In a group, entering turns the others off, and another one turning on sends b.",
+       "Examples:\n- a looper or a bypass on one switch: press → CC toggle 85, 127 / 0\n- three amp channels on three switches: each press → CC toggle (own CC), 127 / 0, group 1: only one channel is on\n- a pedal zone in the same group: enters a zone 40 – 90 → CC toggle 87, 127 / 0, group 1: a fourth channel while the pedal is in the middle"],
   ccpulse: ["Sends a, then b 50 ms later: a short button press for the computer.",
        "For software that reacts to a CC as a button and needs it released again: one event gives a complete press and release. Not for \"continuous\".",
        "Example:\n- next marker or next scene: tap release → CC pulse 40, 127 then 0"],
@@ -751,7 +748,7 @@ const AC_DOC = {
        "What it sends:\n- every continuous value\n- every toggle state\n- every switch that is held down\nFor when the computer or a plug-in has just been opened and doesn't know where the pedals are. Also in Menu › MIDI on the box, and as a button on \"Pedals now\".",
        "Example:\n- long press on SW1 ring → Send all states"],
   layer: ["Switches to another layer.",
-       "Where to:\n- A-H: that layer\n- next / previous: the next or previous layer in use\n- back: the layer before\nOn \"held: on / off\" the layer lasts only while the switch is down (a momentary layer); on a pedal the same with \"held at the toe / heel / in a zone\". The box shows the letter on the main page and a short message when it changes. Pedals send their new lines at once.",
+       "Where to:\n- A-H: that layer\n- next / previous: the next or previous layer in use\n- back: the layer before\nOn \"held: on / off\" the layer lasts only while the switch is down (a momentary layer). The box shows the letter on the main page and a short message when it changes. Pedals send their new lines at once.",
        "Examples:\n- SW1 tip: tap release → Layer next; long press → Layer A\n- one switch per layer"],
   clock: ["Controls the box's internal clock (MIDI › Clock set to internal).",
        "Choices:\n- start, stop, start / stop, continue: go to the clock ports with the clock\n- tap tempo: the average of the last taps (a pause of 2 s starts again)\n- set tempo: on a switch it jumps to one tempo; on a pedal (continuous) it sweeps from the first to the second tempo\nWhen the box follows another clock, or the clock is off, these lines do nothing: the other clock decides.",
@@ -760,7 +757,7 @@ const AC_DOC = {
        "Choices:\n- start\n- stop\n- continue\n- start / stop: each press the other one\nIt goes where the pedals' routing sends pedal messages, whatever the clock setting: for gear or software that listens to start / stop, also while the box follows another clock.",
        "Example:\n- SW1 ring: press → MIDI real-time start / stop"],
   key: ["Types a key on the computer: the box is also a USB keyboard (no driver needed). Pick the key and any of Ctrl, Shift, Alt (Option on a Mac) and Cmd (the Windows key on a PC).",
-       "What it does per event:\n- one-time event (press, tap release, long press …): taps the key once\n- held: on / off: the key stays down while the switch is down, so the computer repeats it like a held key (on a pedal: held at the toe / heel / in a zone)\nThe key goes over USB only, not to the MIDI ports or the network. The keyboard can be switched off in Settings › Box (the box then shows up as MIDI only).\nThe box sends the key's place on the keyboard; the computer's layout decides the character. Set Settings › Box › Keyboard layout to the computer's layout (e.g. AZERTY Belgium) and the key list shows what each key types. On AZERTY the number keys type & é \" … : add Shift for the digit. A Mac may ask once to identify the keyboard: close that window. Not for \"continuous\".",
+       "What it does per event:\n- one-time event (press, tap release, long press …): taps the key once\n- held: on / off: the key stays down while the switch is down, so the computer repeats it like a held key\nThe key goes over USB only, not to the MIDI ports or the network. The keyboard can be switched off in Settings › Box (the box then shows up as MIDI only).\nThe box sends the key's place on the keyboard; the computer's layout decides the character. Set Settings › Box › Keyboard layout to the computer's layout (e.g. AZERTY Belgium) and the key list shows what each key types. On AZERTY the number keys type & é \" … : add Shift for the digit. A Mac may ask once to identify the keyboard: close that window. Not for \"continuous\".",
        "Examples:\n- page turner: press → Right on one switch, press → Left on the other\n- record in a DAW: press → R; undo: long press → Cmd + Z\n- a free key for any app: press → F13"],
   mmc: ["Sends an MMC command (MIDI Machine Control, a short SysEx) to all devices: for recorders and DAWs that listen to MMC.",
        "Choices:\n- play\n- stop\n- play / stop: each press the other one\n- pause\n- record (punch in)\n- record off (punch out)\n- rewind\n- fast forward\nIt goes where the pedals' routing sends pedal messages (or the line's own out). In the DAW, switch on MMC input for the box's port. Not for \"continuous\".\nIn the common DAWs (check your version's manual):\n- Ableton Live: does not follow MMC by itself (only with a Max for Live device or a remote script). Use a CC line mapped to Live's play / stop / record buttons, or a Key line (Space = play / stop)\n- Logic Pro: Project Settings › Synchronization › MIDI › Listen to MMC Input (play, stop, record …)\n- Reaper: should follow MMC when the port is enabled for control messages (Preferences › MIDI devices)\n- Hardware recorders and many sequencers: MMC is what they are made for",
@@ -814,7 +811,7 @@ const KEY_MODS = ["Ctrl", "Shift", "Alt", "Cmd"];
 const keyLabel = (code, mods) => [...KEY_MODS.filter((_, b) => (mods >> b) & 1), ...(code ? [KEY_NAME[code] || `key ${code}`] : [])].join(" + ") || "—";
 const LAYER_TARGET = ["A", "B", "C", "D", "E", "F", "G", "H", "next", "previous", "back"];
 const SW_EVENTS = ["held", "onoff", "press", "release", "tap", "dtap", "long", "longrel"],
-  PEDAL_EVENTS = ["cont", "toe", "leavetoe", "toeheld", "heel", "leaveheel", "heelheld", "up", "down", "zonein", "zoneout", "zoneheld", "moveup", "movedown", "stop", "stopup", "stopdown"];
+  PEDAL_EVENTS = ["cont", "toe", "leavetoe", "heel", "leaveheel", "up", "down", "zonein", "zoneout", "moveup", "movedown", "stop", "stopup", "stopdown"];
 const TPL_LABEL = { standard: "standard", "heel off": "heel off", "toe switch": "toe switch", crossfade: "crossfade", "tap/long": "tap / long press", "press/rel": "press / release", toggle: "toggle", clear: "clear all" };
 function lineLabels() {
   const p = P(0x0400); if (!p) return { ev: [], ac: [], cv: [] };
@@ -900,22 +897,22 @@ function renderInfo() {
     card.push(el("div", { class: "cap", style: "display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px" }, el("span", { style: "flex:1 1 auto" }, "The pedal itself · belongs to the jack"),
       el("button", { class: "helpbtn", id: "btnPedalHelp", onclick: () => { pedalHelpOpen = !pedalHelpOpen; $("pedalHelp").classList.toggle("hidden", !pedalHelpOpen); } }, "What do these settings do?")));
     const pc = P(0x0104), pf = P(0x0105), pi = P(0x0101), ps = P(0x0108), pr = P(0x0109), ph = P(0x010A), psh = P(0x010B);
-    const rows = [[el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now)]];
+    const rows = [[el("span", {}, "Plugged in"), el("span", { id: "infoNow" }, now)]], right = [];   // 0.9.36: left = the pedal, right = how it reads
     if (pc) rows.push([el("span", {}, "Calibration"), el("span", { class: "row", style: "gap:10px" }, control(pc, j), pf ? control(pf, j) : "")]);
     const narrow = (c) => { const q = c.tagName === "SELECT" ? c : c.querySelector && c.querySelector("select"); if (q) q.classList.add("narrow"); return c; };
     if (pi) rows.push([el("span", {}, "Pedal reads backwards"), el("span", {}, narrow(control(pi, j)))]);
-    let picRow = -1, pic = null;
+    let pic = null;
     if (ps) rows.push([el("span", {}, "Smoothing"), el("span", {}, narrow(control(ps, j)))]);
     if (pr) {
       const hv = ph && values[0x010A] ? values[0x010A][j] || 0 : 0, rv = values[0x0109] ? values[0x0109][j] || 0 : 0;
       const rsel = el("select", { id: "selResp", "aria-label": "Pedal response" }, ...pr.labels.map((l, k) => k === 4 && !hv ? null : el("option", { value: k }, k === 4 ? "from halfway point" : l)).filter(Boolean));
       rsel.value = rv;
       rsel.onchange = async () => { values[0x0109][j] = await setValue(pr, j, +rsel.value); renderInfo(); };
-      rows.push([el("span", {}, "Response"), el("span", {}, rsel)]);
-      picRow = rows.length - (ps ? 2 : 1); pic = respSvg(rv, hv, values[0x010C] ? values[0x010C][j] || 0 : 0, values[0x010D] ? values[0x010D][j] || 0 : 0);
+      right.push([el("span", {}, "Response"), el("span", {}, rsel)]);
+      pic = respSvg(rv, hv, values[0x010C] ? values[0x010C][j] || 0 : 0, values[0x010D] ? values[0x010D][j] || 0 : 0);
       if (ph) {
         const refreshResp = async () => { values[0x010A][j] = await getValue(ph, j); values[0x0109][j] = await getValue(pr, j); renderInfo(); };
-        rows.push([el("span", { class: "lbl2" }, "Halfway point", el("small", { id: "halfNow" }, hv ? `at ${hv} % of the travel` : "not set")),
+        right.push([el("span", { class: "lbl2" }, "Halfway point", el("small", { id: "halfNow" }, hv ? `at ${hv} % of the travel` : "not set")),
           el("span", { class: "row", style: "gap:6px" },
             ...(psh ? [el("button", { id: "btnSetHalf", title: "Put the pedal where it feels halfway, then press", onclick: async () => {
               if (liveType[j] !== 3) { log("Set halfway: plug in an expression pedal first"); return; }
@@ -928,14 +925,13 @@ function renderInfo() {
       const dz = (p, lab) => { const c = el("select", { "aria-label": lab, id: p.id === 0x010C ? "selDeadHeel" : "selDeadToe", class: "narrow" }, ...[0, 2, 4, 6, 8, 10, 12, 15, 20, 25].map(v => el("option", { value: v }, v ? `${v} %` : "none")));
         const cur = values[p.id] ? values[p.id][j] || 0 : 0; if (![0, 2, 4, 6, 8, 10, 12, 15, 20, 25].includes(cur)) c.append(el("option", { value: cur }, `${cur} %`)); c.value = cur;
         c.onchange = async () => { values[p.id][j] = await setValue(p, j, +c.value); c.value = values[p.id][j]; renderInfo(); }; return c; };
-      rows.push([el("span", {}, "Dead zones"), el("span", { class: "row", style: "gap:6px; flex-wrap:nowrap" }, el("span", { class: "hint" }, "heel"), dz(pdh, "Dead zone at the heel"), el("span", { class: "hint" }, "toe"), dz(pdt, "Dead zone at the toe"))]);
+      right.push([el("span", {}, "Dead zone heel"), el("span", {}, dz(pdh, "Dead zone at the heel"))]);
+      right.push([el("span", {}, "Dead zone toe"), el("span", {}, dz(pdt, "Dead zone at the toe"))]);
     }
     const grid = [];
-    rows.forEach(([lb, ct], r) => {
-      lb.style.gridRow = ct.style.gridRow = String(r + 1); lb.style.gridColumn = "1"; ct.style.gridColumn = r === picRow || r === picRow + 1 ? "2" : "2 / span 2";
-      grid.push(lb, ct);
-    });
-    if (pic) grid.push(el("span", { class: "respPic", style: `grid-column:3; grid-row:${picRow + 1} / span ${ps ? 2 : 1}` }, pic));
+    rows.forEach(([lb, ct], r) => { lb.classList.add("lb"); lb.style.gridRow = ct.style.gridRow = String(r + 1); lb.style.gridColumn = "1"; ct.style.gridColumn = "2"; grid.push(lb, ct); });
+    right.forEach(([lb, ct], r) => { lb.classList.add("lb", "c2"); lb.style.gridRow = ct.style.gridRow = String(r + 1); lb.style.gridColumn = "3"; ct.style.gridColumn = "4"; grid.push(lb, ct); });
+    if (pic) grid.push(el("span", { class: "respPic", style: "grid-column:5; grid-row:1 / span 2" }, pic));   // next to Response and Halfway point
     card.push(el("div", { class: "kvp" }, ...grid));
     $("pedalHelp").replaceChildren(
       el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What the pedal settings do"),
@@ -1020,7 +1016,7 @@ function renderInputs(force) {
     const evName = ev[v[0]] || "-", acName = ac[v[1]] || "-";
     const evOk = n => allowed.includes(n) && (n !== "onoff" || evName === "onoff") && ev.indexOf(n) > 0, evo = ns => ns.filter(evOk).map(n => [ev.indexOf(n), EV_LABEL[n] || n]);
     const evSel = el("select", { class: "ev", "aria-label": "Event" }, el("option", { value: 0 }, EV_LABEL["-"]), ...grouped(sw ? [["Down and up", evo(["held", "onoff", "press", "release"])], ["Short presses", evo(["tap", "dtap"])], ["Long press", evo(["long", "longrel"])]]
-      : [["Following the pedal", evo(["cont"])], ["At the ends", evo(["toe", "leavetoe", "heel", "leaveheel"])], ["Held at an end or in a zone", evo(["toeheld", "heelheld", "zoneheld"])], ["At a value", evo(["up", "down", "zonein", "zoneout"])], ["Movement", evo(["moveup", "movedown", "stop", "stopup", "stopdown"])]]));
+      : [["Following the pedal", evo(["cont"])], ["At the ends", evo(["toe", "leavetoe", "heel", "leaveheel"])], ["At a value", evo(["up", "down", "zonein", "zoneout"])], ["Movement", evo(["moveup", "movedown", "stop", "stopup", "stopdown"])]]));
     evSel.value = v[0];
     const aco = ns => ns.map(n => ac.indexOf(n)).filter(i => i > 0).map(i => [i, AC_LABEL[ac[i]] || ac[i]]);
     const contEv = evName === "cont", contOk = n => !contEv || AC_CONT.includes(n);   // 0.9.20: "continuous" only offers what works on it
@@ -1252,7 +1248,7 @@ function renderLayerPick() {
 
 // 0.9.32: help boxes for MIDI / ports / routing and layers (static texts)
 const MIDI_HELP = "The box is a USB MIDI device and (with the network on) a network MIDI device, with the same ports on both.\nMIDI card:\n- Global channel: the channel of every line set to \"global\"\n- Ports: 2 or 4 USB ports and network sessions; the box saves and restarts when you change it\n- MIDI panic: all notes off, all sound off and sustain off on every port and channel (also a line action and in Menu › MIDI)\nPorts:\n- USB 1 / network 1 (\"Sett\"): the pedals and this setup page\n- USB 2 / network 2 (\"Sett MIDI\"): a MIDI interface for TRS IN / OUT by default\n- USB 3-4 / network 3-4: free ports, bridged USB ⇄ network by default\nRouting (rows: from, columns: to):\n- Pedals / switches: where the lines send (a line can pick one port itself: Output & timing › out)\n- each port's input: where MIDI coming in goes, e.g. USB 2 → TRS OUT drives a synth\n- Standard routes: back to the defaults\nClock: the box's own MIDI clock or the one it follows (How does the clock work?).";
-const LAYERS_HELP = "A layer is a full set of lines for all inputs; up to 8 (A-H). The box plays one layer at a time.\nHow they fit together:\n- Layer A has lines for every input\n- B-H are based on another layer (or on nothing): an input you don't change takes the base's lines\n- Own lines: change a line in B and that input gets its own lines in B (a copy of the base's, then your change); Use A's lines again undoes it\n- Share switch state: an input with own lines keeps its own toggle states, unless share is on\n- Name: shown on the box when you switch\nSwitching:\n- a line with the action Layer (A-H, next, previous, back; on \"held\" only while the switch is down)\n- Menu › Layer on the box, or the Layer list at the top of this page\nPedals after a layer change: off (jump), pick-up or value scaling (What do these mean?). Layers in use: how far next / previous go. Curves and generators are the same in every layer.";
+const LAYERS_HELP = "A layer is a full set of lines for all inputs; up to 8 (A-H). The box plays one layer at a time.\nHow they fit together:\n- Layer A has lines for every input\n- B-H are based on another layer (or on nothing): an input you don't change takes the base's lines\n- Own lines: change a line in B and that input gets its own lines in B (a copy of the base's, then your change); Use A's lines again undoes it\n- Share switch state: an input with own lines keeps its own toggle states, unless share is on\n- Name: shown on the box when you switch\nSwitching:\n- a line with the action Layer (A-H, next, previous, back; on \"held\" only while the switch is down)\n- Menu › Layer on the box, or the Layer list at the top of this page\nPedals after a layer change: off (jump), pick-up or value scaling (What do these mean?). Layers in use: how far next / previous go. Curves and generators are the same in every layer.\nToggle groups across layers: per group 1-8 (all on by default). On: a CC toggle that turns on also turns off the toggles of its group in the other layers (they send their b). Off: a group only works inside the layer that is playing.";
 function wireHelp(btn, box, title, text) {
   const b = $(btn), h = $(box); if (!b || !h) return;
   h.replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, title), el("button", { onclick: () => h.classList.add("hidden") }, "Close")), helpText(text));
@@ -1539,6 +1535,17 @@ function renderLayers() {
       el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "Pedals after a layer change"),
         el("button", { onclick: () => { pickupHelpOpen = false; $("pickupHelp").classList.add("hidden"); } }, "Close")),
       helpText("After a layer change a pedal can be somewhere else than where its CC was left. What a continuous CC line does then:\n- off (jump): sends the pedal's position at once; the value jumps\n- pick-up: sends nothing until the pedal reaches the value the box last sent on that CC and channel (or moves fast past it), then follows. While a pedal waits, the box shows the old value with an arrow (▲ move toe-wards, ▼ heel-wards) and a notch in the pedal's bar where it will pick up\n- value scaling: starts from the old value and moves at once, in proportion: from where the pedal is to the toe it goes from the old value to the top of the line's range, to the heel down to the bottom; at the toe or heel both meet and the line follows the pedal again. If the old value is already at the bottom (or top), moving further that way does nothing until you turn back\nSend all states sends everything at once, also pedals that are still waiting or scaling. A CC the box hasn't sent yet just follows the pedal.\nA pedal that doesn't move after the change: with off its new CC goes out at once; with pick-up only a CC the box hasn't sent yet goes out at once; with value scaling nothing goes out until it moves.")));
+  }
+  const ptg = P(0x0607);                           // 0.9.36 toggle groups across layers
+  if (ptg) {
+    const m = values[0x0607] ? values[0x0607][0] : 255;
+    const boxes = [1, 2, 3, 4, 5, 6, 7, 8].map(g => {
+      const cb = el("input", { type: "checkbox", "data-tg": g, "aria-label": `Group ${g} across layers` }); cb.checked = !!((m >> (g - 1)) & 1);
+      cb.onchange = async () => { let v = 0; for (const c of document.querySelectorAll("#tgAcross input")) if (c.checked) v |= 1 << (c.dataset.tg - 1); await setValue(ptg, 0, v); };
+      return el("label", { style: "display:inline-flex; gap:4px; align-items:center" }, cb, `${g}`);
+    });
+    pick.push(el("div", { class: "row", id: "tgAcross", style: "gap:10px; margin:0 0 12px; flex-wrap:wrap; align-items:center" }, el("span", {}, "Toggle groups across layers"), ...boxes,
+      el("span", { class: "hint" }, "ticked: a CC toggle turning on also turns off its group's toggles in the other layers")));
   }
   ui.replaceChildren(el("div", { class: "row", id: "layerPills" }, ...pills), card, ...pick,
     el("div", { style: "overflow-x:auto" }, el("table", { id: "layerTable" }, ...tr)),
