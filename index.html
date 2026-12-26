@@ -59,6 +59,7 @@
   #lines tr.detrow td { padding-top:0; border-top:0; }
   .kvp { display:grid; grid-template-columns:auto auto auto auto 1fr; gap:6px 14px; align-items:center; font-size:14px; }   /* 0.9.36: two columns of four + the picture */
   .kvp > .c2 { padding-left:18px; }
+  .sxtable input.sxhex { width:min(52ch, 60vw); font-family:ui-monospace, Menlo, monospace; } .sxtable input.sxname { width:9ch; } .sxtable input.bad { border-color:#c0392b; } .sxnote { display:block; color:#c0392b; }
   .namecard { display:grid; grid-template-columns:auto minmax(160px, 280px) 1fr; gap:6px 16px; align-items:center; }
   .namecard .nmLbl { color:var(--mute); font-size:14px; } .namecard .note { margin:0; }
   .kvp > span { min-height:36px; display:flex; align-items:center; } .kvp select.narrow { width:5.6em; } .kvp > span.lb { color:var(--mute); }
@@ -204,6 +205,13 @@
       <p class="lead">Four generators make values by themselves: waves (an LFO), random values, lists and counters. They are the same in every layer and keep running when the layer changes. Lines with the action "Generator" start, stop, step, reset or scrub them.</p>
       <p class="hint hidden" id="gensSoon">This box's firmware has no generators yet (0.9.15 or newer): <a href="https://grimbaert.github.io/sett-setup/demo/">see them in the demo</a>.</p>
       <div id="gensUi"></div>
+    </section>
+    <section data-sec="sysex">   <!-- 0.9.40 -->
+      <div class="row" style="justify-content:space-between; align-items:center"><h2>SysEx messages</h2><button class="helpbtn" id="btnSxHelp">How do SysEx messages work?</button></div>
+      <div class="helpbox hidden" id="sxHelp" role="dialog" aria-label="How SysEx messages work" style="margin:0 0 8px"></div>
+      <p class="lead">Up to 32 messages of your own (M1-M32), for synths and effects that only listen to SysEx. Type them in hex; vv stands for the value of the line that sends it. Lines with the action "SysEx" send them. The same in every layer.</p>
+      <p class="hint hidden" id="sxSoon">This box's firmware has no SysEx messages yet (0.9.40 or newer): <a href="https://grimbaert.github.io/sett-setup/demo/">see them in the demo</a>.</p>
+      <div id="sxUi"></div>
     </section>
 
     <section data-sec="midi" style="background:transparent; border:0; padding:0">   <!-- 0.9.26: one card per part, as in Settings -->
@@ -448,7 +456,7 @@ function control(p, i, onchange) {
 const DEFAULT_LABEL = ["PEDAL 1","PEDAL 2","PEDAL 3","PEDAL 4","P1 TIP","P1 RING","P2 TIP","P2 RING","P3 TIP","P3 RING","P4 TIP","P4 RING","SW1 TIP","SW1 RING"];
 const TYPE_NAME = ["nothing plugged in", "settling…", "switch pedal", "expression pedal"];
 // sections as in the demo (web/demo); greyed ones come with a later firmware
-const NAV = [["live", "Pedals now", ""], ["inputs", "Inputs & lines", ""], ["layers", "Layers", "0.9"], ["curves", "Curves", "0.9"], ["gens", "Generators", "0.9"],
+const NAV = [["live", "Pedals now", ""], ["inputs", "Inputs & lines", ""], ["layers", "Layers", "0.9"], ["curves", "Curves", "0.9"], ["gens", "Generators", "0.9"], ["sysex", "SysEx messages", "later"],
              ["midi", "MIDI, ports & routing", ""], ["settings", "Settings & network", ""], ["backup", "Backup & updates", ""]];   // 0.9.32: Roel's order
 let section = "live";
 let lineInput = 0;          // input shown in Inputs (0-3 PEDAL n expression, 4-11 PEDAL tip / ring as switch, 12-13 SW 1)
@@ -465,10 +473,11 @@ function show(sec) {
   for (const s of document.querySelectorAll("main > section[data-sec]")) s.classList.toggle("hidden", s.dataset.sec !== sec);
   if (sec === "gens" && typeof values !== "undefined" && values[0x0800]) renderGens();   // 0.9.15: "used by" follows the lines
   if (sec === "curves" && typeof values !== "undefined" && values[0x0900]) renderCurves();   // 0.9.31
+  if (sec === "sysex" && typeof values !== "undefined") renderSysex();   // 0.9.40
   renderNav();
 }
 function renderNav() {
-  const NV = NAV.map(([id, label, tag]) => [id, label, (id === "layers" && P(0x0600)) || (id === "gens" && P(0x0800)) || (id === "curves" && P(0x0900)) ? "" : tag]);
+  const NV = NAV.map(([id, label, tag]) => [id, label, (id === "layers" && P(0x0600)) || (id === "gens" && P(0x0800)) || (id === "curves" && P(0x0900)) || (id === "sysex" && P(0x0A00)) ? "" : tag]);
   $("nav").replaceChildren(...NV.map(([id, label, tag]) => el("button", { class: (id === section ? "sel " : "") + (tag ? "soon" : ""), "data-sec": id, onclick: () => show(id) },
     el("span", {}, label), el("span", { class: "tag " + (tag === "0.9" ? "t-09" : tag ? "t-later" : "") }, tag))),
     el("div", { class: "legend" }, el("div", { style: "font-weight:600; color:var(--ink); margin-bottom:4px" }, "Greyed"),
@@ -485,12 +494,12 @@ const PORT34 = new Set(["u3", "u4", "n3", "n4", "usb3", "usb4", "net3", "net4"])
 const portShown = name => nPorts() === 4 || !PORT34.has(name);
 function render() {
   renderNav();
-  renderLayerPick(); renderLayers(); renderGens(); renderCurves();
+  renderLayerPick(); renderLayers(); renderGens(); renderCurves(); renderSysex();
   wireHelp("btnMidiHelp", "midiHelp", "How ports and routing work", MIDI_HELP); wireHelp("btnLayersHelp", "layersHelp", "How layers work", LAYERS_HELP);
   renderInputs();
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
-  const known = new Set([0x0300, 0x0301, 0x0302, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
+  const known = new Set([0x0300, 0x0301, 0x0302, 0x0A00, 0x0A01, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
     0x0108, 0x0109, 0x010A, 0x010B, 0x010C, 0x010D, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814, 0x0900, 0x0901, 0x0902, 0x0903, 0x0904, 0x0905, 0x0906, 0x0907, 0x0910, 0x0911]);   // 0.9.31: curves (own section)   // 0.9.16: generators (own section)
   const LABEL = { 0x0021: "Keyboard layout", 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages", 0x0016: "Clock messages", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
@@ -694,16 +703,22 @@ const EV_WHEN = { held: "Two moments, for a momentary switch:\n- the switch goes
   stop: "When the pedal has been still for a moment after a movement of at least 3 steps (Settings › Pedal stopped after, default 400 ms). Once per movement.",
   stopup: "When a toe-wards movement ends:\n- the pedal rests, or\n- it turns back heel-wards (4 steps)", stopdown: "When a heel-wards movement ends:\n- the pedal rests, or\n- it turns back toe-wards (4 steps)" };
 const HELD_EV = ["held", "onoff"], ZONE_EV = ["zonein", "zoneout"];
-const AC_ORDER = ["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "mmc", "songpos", "songsel", "panic", "key", "clock", "generator", "layer", "sendall"];   // 0.9.31: + transport, key   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
-const AC_LABEL = { "-": "—", cc14: "CC 14-bit", nrpn: "NRPN", pitchbend: "Pitch bend", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", noteon: "Note on", noteoff: "Note off", panic: "MIDI panic", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator", key: "Key (keyboard)", mmc: "MMC (transport)", songpos: "Song position", songsel: "Song select" };
+const AC_ORDER = ["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "mmc", "songpos", "songsel", "sysex", "panic", "key", "clock", "generator", "layer", "sendall"];   // 0.9.40: + sysex   // 0.9.31: + transport, key   // 0.9.19: as the groups in the list   // 0.9.13: the order in the action list
+const AC_LABEL = { "-": "—", sysex: "SysEx", cc14: "CC 14-bit", nrpn: "NRPN", pitchbend: "Pitch bend", cc: "CC", cctoggle: "CC toggle", ccpulse: "CC pulse (a, then b)", note: "Note", noteon: "Note on", noteoff: "Note off", panic: "MIDI panic", pc: "Program change", sendall: "Send all states", layer: "Layer", clock: "Internal clock", realtime: "MIDI real-time", generator: "Generator", key: "Key (keyboard)", mmc: "MMC (transport)", songpos: "Song position", songsel: "Song select" };
 const AC_HELP = { cc14: "A CC at 14 bits (CC n + CC n+32): a (held: a, then b; continuous: a → b) in fine steps.", nrpn: "An NRPN parameter (0-16383) at 14 bits: a (held: a, then b; continuous: a → b).", pitchbend: "Pitch bend: up, down or both ways, depth a (127 = full bend).", cc: "Sends a (held: a, then b; continuous: a → b).", cctoggle: "Each time: a, then b, then a… (the switch as toggle).", ccpulse: "a, then b 50 ms later.",
   note: "Note on with velocity a; off on release (held) or after b × 10 ms.", noteon: "Only the note on (velocity a); a Note off line ends it.", noteoff: "Only the note off for that note number.", panic: "All notes off, all sound off and sustain off on every port and channel.", pc: "Program change: the number.", sendall: "Sends the state of every pedal and switch again.", layer: "Switches the layer: A-H, next, previous or back.", clock: "Start, stop, continue, tap tempo or set the tempo of the box's internal clock (nothing when the box follows another clock).",
   realtime: "Sends MIDI start, stop or continue on its own, where the pedals' routing goes.",
   key: "Types a key on the computer, with Ctrl / Shift / Alt / Cmd if you like (held: the key stays down).", mmc: "MIDI Machine Control: play, stop, record, rewind… for recorders and DAWs that listen to MMC.",
   songpos: "Song position: jumps to a bar (0 or 1 = the start).", songsel: "Song select: picks a song (0-127) on a sequencer or drum machine.",
+  sysex: "Sends one of your SysEx messages (section SysEx messages); vv in the message = the line's value.",
   generator: "Controls generator G1-G4: start, stop, step, reset… On a pedal: scrub (the pedal picks the point)." };
 const CC_ACTIONS = ["cc", "cctoggle", "ccpulse"];
-const AC_CONT = ["cc", "cc14", "nrpn", "pitchbend", "clock", "generator"];   // 0.9.27: + 14-bit   // 0.9.20: what a "continuous" line can do (CC follows the pedal, set tempo, scrub)
+// 0.9.40 SysEx messages M1-M32 (values[0x0A00] hex text, values[0x0A01] names)
+const sxText = q => (values[0x0A00] && values[0x0A00][q]) || "";
+const sxName = q => (values[0x0A01] && values[0x0A01][q]) || "";
+function sxLabel(q) { const t = sxText(q), n = sxName(q); return `M${q + 1}` + (n ? ` · ${n}` : t ? ` · ${t.length > 20 ? t.slice(0, 20) + "…" : t}` : " (empty)"); }
+function sxFirst() { for (let q = 0; q < 32; q++) if (sxText(q)) return q; return 0; }
+const AC_CONT = ["cc", "cc14", "nrpn", "pitchbend", "clock", "generator", "sysex"];   // 0.9.40: + sysex (a message with vv follows the pedal)   // 0.9.27: + 14-bit   // 0.9.20: what a "continuous" line can do (CC follows the pedal, set tempo, scrub)
 // 0.9.18 help text style: "\n" starts a new paragraph, a line starting with "- " is one entry of a list (one line each)
 function helpText(t) {
   const out = []; let ul = null;
@@ -769,6 +784,9 @@ const AC_DOC = {
   songpos: ["Sends a song position: the sequencer or DAW jumps to that bar.",
        "Bar 0 or 1 is the start; bars count in 4/4 (16 sixteenths). Up to bar 1024. Many DAWs only follow it when they are set to receive MIDI song position (often together with MIDI clock). Not for \"continuous\".\nIn the common DAWs:\n- Ableton Live: follows the song position only while it syncs to an external MIDI clock (Sync on for the box's port); the box can be that clock (MIDI › Clock)\n- Logic Pro: cannot follow MIDI clock, so it ignores song position\n- Reaper: follows it when synced to MIDI clock\n- Hardware sequencers and drum machines: usually yes",
        "Examples:\n- back to the start: long press → Song position bar 1\n- to the chorus: press → Song position bar 33"],
+  sysex: ["Sends one of your own SysEx messages M1-M32 (section SysEx messages): for synths and effects that only listen to SysEx.",
+       "If the message has vv in it, vv is replaced by the line's value:\n- one-time events: a\n- held: a when pressed, b when let go (a message without vv is only sent when pressed)\n- continuous: a → b, following the pedal (at most every 8 ms)\nIt goes where the pedals' routing goes, or to the port in Output & timing. No channel (put it in the message if the device wants one).",
+       "Examples:\n- a reverb on / off: held → M1 (F0 41 10 42 12 40 01 33 vv F7), 127 / 0\n- a filter from a pedal: continuous → M2 with vv, 0 → 127"],
   songsel: ["Sends a song select: the sequencer or drum machine picks song 0-127.",
        "For hardware sequencers and drum machines that store songs; most DAWs ignore it. Not for \"continuous\".",
        "Example:\n- next song in a set: press → Song select 2"],
@@ -985,7 +1003,7 @@ function renderInputs(force) {
     const shown = values[0x0301] ? values[0x0301][lineInput] : "";   // 0.9.37: an empty name in B-H shows the base layer's
     if (P(0x0301) && lx > 0 && !values[0x0300][lineInput]) t.placeholder = shown ? `${shown} (from the base layer)` : DEFAULT_LABEL[lineInput];
   }
-  $("nameNote").textContent = "Shown big in the stage view and on the main page (first 6 characters). Up to 10 characters." + (P(0x0301) && hasLayers && (values[0x0601] ? values[0x0601][0] : 1) > 1 ? ` Each layer has its own names; empty takes the name of the layer it is based on (${N_NAMEPOOL_TXT}).` : "");
+  $("nameNote").textContent = "Shown big in the stage view and on the main page (first 6 characters). Up to 10 characters." + (P(0x0301) && hasLayers && (values[0x0601] ? values[0x0601][0] : 1) > 1 ? ` Each layer has its own names; empty takes the name of the layer it is based on (${N_NAMEPOOL_TXT()}).` : "");
   $("linesTitle").textContent = `Lines of ${inputTitle(lineInput)}` + (hasLayers ? ` · layer ${LAYER_TARGET[lx]}` : "");
   const note = $("layerNote"); note.classList.add("hidden");
   if (hasLayers && lx > 0) {                       // 0.9.2: where this input's lines come from in this layer
@@ -1033,12 +1051,13 @@ function renderInputs(force) {
     evSel.value = v[0];
     const aco = ns => ns.map(n => ac.indexOf(n)).filter(i => i > 0).map(i => [i, AC_LABEL[ac[i]] || ac[i]]);
     const contEv = evName === "cont", contOk = n => !contEv || AC_CONT.includes(n);   // 0.9.20: "continuous" only offers what works on it
-    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "mmc", "songpos", "songsel", "panic"].filter(contOk))], ["Type on the computer", aco(["key"].filter(contOk))], ["Control the box", aco(["clock", "generator", "layer", "sendall"].filter(contOk))],
+    const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "mmc", "songpos", "songsel", "sysex", "panic"].filter(contOk))], ["Type on the computer", aco(["key"].filter(contOk))], ["Control the box", aco(["clock", "generator", "layer", "sendall"].filter(contOk))],
       ["Other", contEv ? [] : ac.map((n, i) => i).filter(i => i && !AC_ORDER.includes(ac[i])).map(i => [i, AC_LABEL[ac[i]] || ac[i]])]])); acSel.value = v[1] || 1;
     const num = (val, min = 0, max = 127, aria = "") => el("input", { type: "number", min, max, value: val, "aria-label": aria });
     const isLayer = acName === "layer", isClock = acName === "clock", isRt = acName === "realtime", isGen = acName === "generator";
     const isNoteOn = acName === "noteon", isNoteOff = acName === "noteoff";   // 0.9.24
     const isKey = acName === "key", isMmc = acName === "mmc", isSpos = acName === "songpos", isSsel = acName === "songsel";   // 0.9.31
+    const isSx = acName === "sysex", sxHasV = isSx && /\bvv\b/i.test(sxText(v[2]));   // 0.9.40
     const isNote = acName === "note", isPc = acName === "pc" || isNoteOff || isSsel, isAll = acName === "sendall" || acName === "panic" || isLayer || isClock || isRt || isGen || isKey || isMmc || isSpos, isZone = ZONE_EV.includes(evName);
     const anyNote = isNote || isNoteOn || isNoteOff;
     const isPb = acName === "pitchbend", isCc14 = acName === "cc14", isNrpn = acName === "nrpn";   // 0.9.27
@@ -1074,6 +1093,9 @@ function renderInputs(force) {
     for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay, outSel]) f.disabled = empty;
     const heldEv = HELD_EV.includes(evName);
     const two = isNoteOn || isPb ? false : isNote ? !heldEv : (heldEv || evName === "cont" || acName === "cctoggle" || acName === "ccpulse");
+    // 0.9.40 SysEx: the message (M1-M32) and, if it has vv, its value(s)
+    const sxsel = el("select", { class: "ac", "aria-label": "SysEx message" }, ...Array.from({ length: 32 }, (_, q) => el("option", { value: q }, sxLabel(q)))); sxsel.value = Math.min(v[2], 31); sxsel.disabled = empty; sxsel.style.maxWidth = "14em";
+    sxsel.onchange = () => { cc.value = sxsel.value; save(false); };
     const sep = isNote ? "len" : evName === "cont" ? "→" : acName === "ccpulse" ? "then" : "/";
     const save = async (fresh) => {
       const ds = Math.max(0, Math.min(500, Math.round((+delay.value || 0) / 10)));
@@ -1103,6 +1125,7 @@ function renderInputs(force) {
       if (ac[nv[1]] === "mmc" && acName !== "mmc") nv[2] = 2;            // play / stop
       if (ac[nv[1]] === "songpos" && acName !== "songpos") { nv[2] = 0; nv[3] = 1; nv[6] = 0; }   // bar 1 (the start)
       if (ac[nv[1]] === "songsel" && acName !== "songsel") nv[2] = 0;
+      if (ac[nv[1]] === "sysex" && acName !== "sysex") { const f = sxFirst(); nv[2] = f; nv[3] = ev[nv[0]] === "cont" ? 0 : 127; nv[4] = ev[nv[0]] === "cont" ? 127 : 0; nv[5] = 0; }   // 0.9.40: the first message that has bytes
       if (ac[nv[1]] === "generator" && (acName !== "generator" || fresh)) { nv[2] = acName === "generator" ? Math.min(nv[2], 3) : 0; nv[3] = ev[nv[0]] === "cont" ? 9 : HELD_EV.includes(ev[nv[0]]) ? 3 : 2; nv[4] = nv[3] === 9 ? 1 : 0; }   // 0.9.15: G1, start / stop (pedal: scrub)
       if (ac[nv[1]] === "clock" && acName !== "clock") {  // a new "MIDI clock" line: start / stop (continuous: set tempo 60 -> 180)
         if (ev[nv[0]] === "cont") { nv[2] = 5; nv[3] = 60; nv[6] = 0; nv[4] = 180 & 127; nv[10] = 180 >> 7; } else nv[2] = 2;
@@ -1145,6 +1168,7 @@ function renderInputs(force) {
     bar.onchange = () => { const x = Math.max(0, Math.min(1024, +bar.value | 0)); a.value = x & 127; at.value = x >> 7; save(false); };
     if (isKey) vals.replaceChildren(kmods, ...(kbOff ? [el("span", { class: "warn-cc", title: "The USB keyboard is off: Settings › Box" }, " ⚠ keyboard off")] : []));
     if (isSpos) vals.replaceChildren(el("span", { class: "hint" }, "bar "), bar);
+    if (isSx) vals.replaceChildren(...(sxHasV ? [el("span", { class: "hint" }, "vv "), a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : [])] : [el("span", { class: "hint", title: "This message has no vv: it is sent as it is" }, sxText(v[2]) ? "as it is" : "empty message: SysEx messages section")]));
     const gsel = el("select", { class: "ac", "aria-label": "Generator" }, ...["G1", "G2", "G3", "G4"].map((t, q) => el("option", { value: q }, t))); gsel.value = Math.min(v[2], 3); gsel.disabled = empty;
     gsel.onchange = () => { cc.value = gsel.value; save(false); };
     const gmo = qs => qs.map(q => [q, GEN_MODE[q]]), RUN = [0, 12, 2, 11, 1], STEP = [4, 5, 6, 7];
@@ -1163,12 +1187,12 @@ function renderInputs(force) {
     pnum.onchange = () => { const x = Math.max(0, Math.min(16383, +pnum.value | 0)); cc.value = x & 127; at.value = x >> 7; save(false); };
     if (isPb) { b.max = 25; b.setAttribute("aria-label", "Dead zone"); b.title = "dead zone around the middle, % of the travel (0-25)"; b.style.width = "3.2em";
       vals.replaceChildren(el("span", { class: "hint" }, "depth "), a, ...(pbCont && v[2] === 2 ? [el("span", { class: "hint" }, " dead zone "), b, el("span", { class: "hint" }, "%")] : [])); }
-    const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isRt ? [rmode] : isGen ? [gsel] : isPb ? [pbsel] : isNrpn ? [pnum] : isKey ? [ksel] : isMmc ? [msel] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
+    const ccTd = el("td", { style: "white-space:nowrap" }, ...(isLayer ? [tgt] : isClock ? [cmode] : isRt ? [rmode] : isGen ? [gsel] : isPb ? [pbsel] : isNrpn ? [pnum] : isKey ? [ksel] : isMmc ? [msel] : isSx ? [sxsel] : isAll ? [] : [cc]), ...(users.length ? [el("span", { class: "warn-cc", title: "Also sent by " + users.map(u => `${inputTitle(u.i)} line ${linePos(u.i, u.k)}`).join(", "), "aria-label": "CC also used by another input" }, "⚠")] : []));
     const tds = [el("td", { class: "hint" }, String(pos + 1)), el("td", { title: EV_WHEN[evName] || "" }, evSel), el("td", { title: AC_HELP[acName] || "" }, acSel), ccTd, vals];
     if (cv.length && !sw) tds.push(el("td", { style: "white-space:nowrap" }, ...(evName === "cont" ? [cvSel, ...(cv[v[8]] === "steps" ? [" ", steps] : [])] : [])));
     if (needAt) tds.push(el("td", { style: "white-space:nowrap" }, ...(isZone ? [at, " ", el("span", { class: "hint" }, "–"), " ", hi] : (evName === "up" || evName === "down") ? [at] : [])));
     // details: channel · out · glide · delay (glide before delay, Roel 0.9.29)
-    const sysMsg = isMmc || isSpos || isSsel;   // 0.9.31: system messages have no channel; a key goes to the USB keyboard only
+    const sysMsg = isMmc || isSpos || isSsel || isSx;   // 0.9.31: system messages have no channel; a key goes to the USB keyboard only
     const glides = hasGlide && GLIDE_AC.includes(acName), showCh = !isAll && !sysMsg, showOut = hasOut && !isKey && (!isAll || isRt || isMmc || isSpos);
     const dk = `${lineInput}:${k}`, open = linesOpen.has(dk);
     const fmtMs = m => m >= 1000 ? `${m / 1000} s` : `${m} ms`;
@@ -1219,7 +1243,7 @@ async function refreshLineViews() {        // curve / momentary-toggle views of 
   for (const id of [0x0100, 0x0102, 0x0103, 0x0200, 0x0201]) { const p = P(id); if (p && values[id]) for (let i = 0; i < p.count; i++) values[id][i] = await getValue(p, i); }
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-const N_NAMEPOOL_TXT = "up to 64 names in layers B-H";
+const N_NAMEPOOL_TXT = () => fwNum >= 940 ? "every input in every layer" : "up to 64 names in layers B-H";   // 0.9.40: no limit
 function nameOf(i) { const n = (values[0x0301] && values[0x0301][i]) || (values[0x0300] && values[0x0300][i]); return n || DEFAULT_LABEL[i]; }   // 0.9.37: the name shown in the active layer
 async function refreshNames() {                   // 0.9.37: names change with the layer
   for (const id of [0x0300, 0x0301]) { const p = P(id); if (p) for (let i = 0; i < p.count; i++) values[id][i] = await getValue(p, i); }
@@ -1265,7 +1289,7 @@ function renderLayerPick() {
 
 // 0.9.32: help boxes for MIDI / ports / routing and layers (static texts)
 const MIDI_HELP = "The box is a USB MIDI device and (with the network on) a network MIDI device, with the same ports on both.\nMIDI card:\n- Global channel: the channel of every line set to \"global\"\n- Ports: 2 or 4 USB ports and network sessions; the box saves and restarts when you change it\n- MIDI panic: all notes off, all sound off and sustain off on every port and channel (also a line action and in Menu › MIDI)\nPorts:\n- USB 1 / network 1 (\"Sett\"): the pedals and this setup page\n- USB 2 / network 2 (\"Sett MIDI\"): a MIDI interface for TRS IN / OUT by default\n- USB 3-4 / network 3-4: free ports, bridged USB ⇄ network by default\nRouting (rows: from, columns: to):\n- Pedals / switches: where the lines send (a line can pick one port itself: Output & timing › out)\n- each port's input: where MIDI coming in goes, e.g. USB 2 → TRS OUT drives a synth\n- Standard routes: back to the defaults\nClock: the box's own MIDI clock or the one it follows (How does the clock work?).";
-const LAYERS_HELP = "A layer is a full set of lines for all inputs; up to 8 (A-H). The box plays one layer at a time.\nHow they fit together:\n- Layer A has lines for every input\n- B-H are based on another layer (or on nothing): an input you don't change takes the base's lines\n- Own lines: change a line in B and that input gets its own lines in B (a copy of the base's, then your change); Use A's lines again undoes it\n- Share switch state: an input with own lines keeps its own toggle states, unless share is on\n- Name: shown on the box when you switch\nSwitching:\n- a line with the action Layer (A-H, next, previous, back; on \"held\" only while the switch is down)\n- Menu › Layer on the box, or the Layer list at the top of this page\nPedals after a layer change: off (jump), pick-up or value scaling (What do these mean?). Layers in use: how far next / previous go. Curves and generators are the same in every layer.\nInput names: each layer has its own (Inputs & lines › Name, in the layer that is playing); an empty name takes the name of the layer it is based on. Up to 64 names in layers B-H.\nToggle groups across layers: per group 1-8 (all on by default). On: a CC toggle that turns on also turns off the toggles of its group in the other layers (they send their b). Off: a group only works inside the layer that is playing.";
+const LAYERS_HELP = "A layer is a full set of lines for all inputs; up to 8 (A-H). The box plays one layer at a time.\nHow they fit together:\n- Layer A has lines for every input\n- B-H are based on another layer (or on nothing): an input you don't change takes the base's lines\n- Own lines: change a line in B and that input gets its own lines in B (a copy of the base's, then your change); Use A's lines again undoes it\n- Share switch state: an input with own lines keeps its own toggle states, unless share is on\n- Name: shown on the box when you switch\nSwitching:\n- a line with the action Layer (A-H, next, previous, back; on \"held\" only while the switch is down)\n- Menu › Layer on the box, or the Layer list at the top of this page\nPedals after a layer change: off (jump), pick-up or value scaling (What do these mean?). Layers in use: how far next / previous go. Curves and generators are the same in every layer.\nInput names: each layer has its own (Inputs & lines › Name, in the layer that is playing); an empty name takes the name of the layer it is based on.\nToggle groups across layers: per group 1-8 (all on by default). On: a CC toggle that turns on also turns off the toggles of its group in the other layers (they send their b). Off: a group only works inside the layer that is playing.";
 function wireHelp(btn, box, title, text) {
   const b = $(btn), h = $(box); if (!b || !h) return;
   h.replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, title), el("button", { onclick: () => h.classList.add("hidden") }, "Close")), helpText(text));
@@ -1423,6 +1447,45 @@ function genUsers(g) {             // lines (in the layer shown) that control th
   const { ev: evs, ac: acs } = lineLabels();
   for (let i = 0; i < 14; i++) for (let k = 0; k < 8; k++) { const l = values[0x0400] && values[0x0400][i * 8 + k]; if (l && l[0] && acs[l[1]] === "generator" && l[2] === g) out.push(`${inputTitle(i)}: ${EV_LABEL[evs[l[0]]] || evs[l[0]]} → ${GEN_MODE[l[3]] || ""}`); }
   return out;
+}
+// ---------- SysEx messages (firmware 0.9.40) ----------
+const SX_HELP = "A SysEx message is a row of bytes in hex, from F0 to F7. Your synth's manual lists the ones it understands (often under \"MIDI implementation\" or \"system exclusive\").\nHow to type them:\n- hex bytes with or without spaces: F0 41 10 42 12 40 00 7F 00 41 F7 or F04110…\n- F0 at the start and F7 at the end may be left out: the box adds them\n- vv = the value of the line that sends it (0-127); a message can hold vv more than once\n- bytes between F0 and F7 are 00-7F; up to 40 of them\n- a name (8 characters) shows in the lines' list and on the box\nThe lines:\n- action SysEx, then the message; with vv: held sends a when pressed and b when let go; a pedal (continuous) sends a → b as it moves (at most every 8 ms)\n- where it goes: the pedals' routing, or one port (Output & timing)\nChecksums (Roland and others): the box doesn't work them out; type a message with the checksum in it (fine without vv), or use the device's own checksum-free command if it has one.";
+let sxShowAll = false;
+function sxUsers(q) {                             // lines in the layer shown that send M(q+1)
+  const out = [], ac = lineLabels().ac;
+  if (!values[0x0400] || !ac) return out;
+  const si = ac.indexOf("sysex");
+  for (let i = 0; i < 14; i++) for (let k = 0; k < 8; k++) { const v = values[0x0400][i * 8 + k]; if (usedLine(v) && v[1] === si && v[2] === q) out.push(`${inputTitle(i)} line ${linePos(i, k)}`); }
+  return out;
+}
+function renderSysex() {
+  const ui = $("sxUi"), has = !!P(0x0A00);
+  if (!ui) return;
+  $("sxSoon").classList.toggle("hidden", has || !params.length);
+  $("btnSxHelp").onclick = () => $("sxHelp").classList.toggle("hidden");
+  $("sxHelp").replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "How SysEx messages work"),
+    el("button", { onclick: () => $("sxHelp").classList.add("hidden") }, "Close")), helpText(SX_HELP));
+  if (!has) { ui.replaceChildren(); return; }
+  const shown = sxShowAll ? 32 : Math.max(8, ...Array.from({ length: 32 }, (_, q) => sxText(q) || sxName(q) ? q + 2 : 0));
+  const rows = [];
+  for (let q = 0; q < Math.min(32, shown); q++) {
+    const nm = el("input", { type: "text", maxlength: 8, value: sxName(q), "aria-label": `M${q + 1} name`, placeholder: "name", class: "sxname" });
+    const hx = el("input", { type: "text", value: sxText(q), "aria-label": `M${q + 1} bytes`, placeholder: "F0 … F7", class: "sxhex", spellcheck: "false" });
+    const note = el("span", { class: "hint sxnote" });
+    nm.onchange = async () => { values[0x0A01][q] = await setValue(P(0x0A01), q, nm.value.trim()); renderSysex(); renderInputs(true); };
+    hx.onchange = async () => {
+      const want = hx.value.trim(); await setValue(P(0x0A00), q, want);
+      const ok = await getValue(P(0x0A00), q); values[0x0A00][q] = ok;   // what the box kept (a message it can't take leaves the old one)
+      const norm = t => t.replace(/[\s,]/g, "").toUpperCase().replace(/^F0/, "").replace(/F7$/, "");
+      if (want && norm(want) !== norm(ok)) { hx.classList.add("bad"); note.textContent = "not valid: hex bytes 00-7F (and vv), up to 40 between F0 and F7"; return; }
+      renderSysex(); renderInputs(true);
+    };
+    const users = sxUsers(q);
+    rows.push(el("tr", { "data-sx": q }, el("td", { class: "hint" }, `M${q + 1}`), el("td", {}, nm), el("td", {}, hx, note),
+      el("td", { class: "hint" }, users.length ? users.join(" · ") : "")));
+  }
+  const tbl = el("table", { class: "lines sxtable" }, el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", {}, "Name"), el("th", {}, "Bytes (hex; vv = the line's value)"), el("th", {}, "Used by (layer shown)"))), el("tbody", {}, ...rows));
+  ui.replaceChildren(tbl, ...(shown < 32 ? [el("button", { id: "sxMore", style: "margin-top:8px", onclick: () => { sxShowAll = true; renderSysex(); } }, "Show all 32")] : []));
 }
 function renderGens() {
   const ui = $("gensUi"), has = !!P(0x0800);
@@ -1642,7 +1705,8 @@ $("btnBoot").onclick = async () => {
 // backup: DUMP_DATA blocks -> file
 function dumpBlock(r) {
   if (!dumpParts) return;
-  const blk = r.b(), tot = r.b(), data = [];
+  const w = fwNum >= 940;                         // 0.9.40: block numbers 14-bit (2 bytes)
+  const blk = w ? (r.b() << 7) | r.b() : r.b(), tot = w ? (r.b() << 7) | r.b() : r.b(), data = [];
   while (r.more()) data.push(r.b());
   dumpParts[blk] = unpack(data);
   if (dumpParts.filter(Boolean).length === tot && dumpResolve) { const all = dumpParts.flat(); dumpParts = null; dumpResolve(all); }
@@ -1651,7 +1715,7 @@ function unpack(s) { const d = []; for (let g = 0; g < s.length; g += 8) { const
 function pack(d) { const o = []; for (let g = 0; g < d.length; g += 7) { const k = Math.min(7, d.length - g); let top = 0; for (let i = 0; i < k; i++) top |= ((d[g + i] >> 7) & 1) << i; o.push(top); for (let i = 0; i < k; i++) o.push(d[g + i] & 0x7F); } return o; }
 $("btnBackup").onclick = async () => {
   dumpParts = [];
-  const done = new Promise((res, rej) => { dumpResolve = res; setTimeout(() => rej(new Error("backup: no complete answer")), 5000); });
+  const done = new Promise((res, rej) => { dumpResolve = res; setTimeout(() => rej(new Error("backup: no complete answer")), 10000); });
   outPort.send(frame(C.DUMP, []).m);
   try {
     const bytes = await done;
@@ -1668,12 +1732,14 @@ $("fileRestore").onchange = async ev => {
     const j = JSON.parse(await f.text());
     if (j.format !== "sett-settings") throw new Error("not a Sett backup file");
     const bytes = [...atob(j.record)].map(c => c.charCodeAt(0));
-    if (fwNum >= 933 && bytes.length !== 12288) throw new Error("This backup was made with firmware older than 0.9.33 (another settings layout): the box can't read it. Set the box up again, or restore it with that older firmware.");   // 0.9.33: box + setup records
+    const want = fwNum >= 940 ? 20480 : 12288;     // 0.9.33: box + setup records; 0.9.40: setup 16 KB
+    if (fwNum >= 933 && bytes.length !== want) throw new Error(`This backup was made with firmware ${bytes.length === 12288 ? "0.9.33-0.9.39" : "older than 0.9.33"} (another settings layout): the box can't read it. Set the box up again, or restore it with that firmware.`);
     if (!confirm(`Restore the backup from ${j.date ? j.date.slice(0, 10) : "?"} onto the box? All current settings are replaced.`)) return;
     const BLOCK = 112, tot = Math.ceil(bytes.length / BLOCK);
     for (let b = 0; b < tot; b++) {
-      const r = await send(C.RESTORE, [b, tot, ...pack(bytes.slice(b * BLOCK, (b + 1) * BLOCK))], 3000);
-      r.b(); const c = r.b(); if (c) throw new Error("restore: " + (RESULT[c] || c));
+      const w = fwNum >= 940, hd = w ? [b >> 7, b & 0x7F, tot >> 7, tot & 0x7F] : [b, tot];   // 0.9.40: 2-byte block numbers
+      const r = await send(C.RESTORE, [...hd, ...pack(bytes.slice(b * BLOCK, (b + 1) * BLOCK))], 3000);
+      r.b(); if (w) r.b(); const c = r.b(); if (c) throw new Error("restore: " + (RESULT[c] || c));
     }
     await readAll(); render(); setUnsaved(false); log("backup restored and saved");
   } catch (e) { log(e.message); alert(e.message); }
