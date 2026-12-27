@@ -561,7 +561,7 @@ function clockStatusText() {
   const src = values[0x0700] ? values[0x0700][0] : 0;
   if (!src) return "The clock is off: start / stop and tempo lines do nothing.";
   const b = clockLive.bpm10 || (values[0x0701] ? values[0x0701][0] * 10 : 0);
-  const t = b ? `${(b / 10).toFixed(1)} BPM` : (src >= 2 ? "no clock coming in" : "");
+  const t = b ? `${(b / 10).toFixed(1)} BPM` : (src >= 2 && src < 11 ? "no clock coming in" : "");
   return `${clockLive.run ? "Running" : "Stopped"} · ${t}`;
 }
 function renderClock() {
@@ -569,14 +569,16 @@ function renderClock() {
   const src = values[0x0700][0], pt = P(0x0701), po = P(0x0702);
   const srcSel = control(ps, 0, () => renderClock()); srcSel.setAttribute("aria-label", "Clock source"); srcSel.id = "selClock";
   {   // 0.9.23: in a logical order, grouped: off, internal | follow USB 1-4 | follow network 1-4 | follow TRS
-    const opt = n => { const i = ps.labels.indexOf(n); if (i < 0 || !portShown(n.replace("follow ", ""))) return null;
-      return el("option", { value: i }, n === "off" ? "off" : n === "internal" ? "internal (the box)" : n.replace("follow usb", "USB ").replace("follow net", "network ").replace("follow trs", "TRS IN")); };
+    const opt = n => { const i = ps.labels.indexOf(n); if (i < 0 || !portShown(n.replace("follow ", "").replace("auto ", ""))) return null;
+      const port = n.replace("follow ", "").replace("auto ", "").replace("usb", "USB ").replace("net", "network ").replace("trs", "TRS IN");
+      return el("option", { value: i }, n === "off" ? "off" : n === "internal" ? "internal (the box)" : n.startsWith("auto ") ? `automatic, with ${port}` : port); };
     const grp = (label, ns) => { const o = ns.map(opt).filter(Boolean); return o.length ? (label ? el("optgroup", { label }, ...o) : o) : []; };
     srcSel.replaceChildren(...grp("", ["off", "internal"]), grp("Follow USB", ["follow usb1", "follow usb2", "follow usb3", "follow usb4"]),
-      grp("Follow the network", ["follow net1", "follow net2", "follow net3", "follow net4"]), grp("Follow TRS", ["follow trs"]));
+      grp("Follow the network", ["follow net1", "follow net2", "follow net3", "follow net4"]), grp("Follow TRS", ["follow trs"]),
+      grp("Automatic: internal until a clock comes in", ["auto usb1", "auto usb2", "auto usb3", "auto usb4", "auto net1", "auto net2", "auto net3", "auto net4", "auto trs"]));   // 0.9.43
     srcSel.value = src;
   }
-  const bpm = control(pt, 0); bpm.id = "inBpm"; bpm.setAttribute("aria-label", "Tempo in BPM"); bpm.style.width = "5em"; bpm.disabled = src >= 2;
+  const bpm = control(pt, 0); bpm.id = "inBpm"; bpm.setAttribute("aria-label", "Tempo in BPM"); bpm.style.width = "5em"; bpm.disabled = src >= 2 && src < 11;   // 0.9.43: automatic: the internal tempo (used until a clock comes in)
   const outs = ["u1", "u2", "u3", "u4", "n1", "n2", "n3", "n4", "tr"].map(l => [l, po.labels.indexOf(l)]).filter(([l, d]) => d >= 0 && portShown(l)).map(([l, d]) => { const cb = el("input", { type: "checkbox", "aria-label": `Clock to ${CLOCK_DST[l] || l}` }); cb.checked = (values[0x0702][0] >> d) & 1;
     cb.onchange = async () => { const v = cb.checked ? values[0x0702][0] | (1 << d) : values[0x0702][0] & ~(1 << d); cb.checked = (await setValue(po, 0, v) >> d) & 1; };
     return el("label", { style: "display:flex; gap:4px; align-items:center" }, cb, CLOCK_DST[l] || l); });
@@ -594,7 +596,7 @@ function renderClock() {
     el("div", { class: "helpbox" + (clockHelpOpen ? "" : " hidden"), id: "clockHelp", role: "dialog", "aria-label": "How the clock works", style: "margin-top:8px" },   // 0.9.24: as the other help boxes
       el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "How the clock works"),
         el("button", { onclick: () => { clockHelpOpen = false; $("clockHelp").classList.add("hidden"); } }, "Close")),
-      helpText("Clock:\n- off: no clock\n- internal (the box): the box is the clock, 24 ticks per quarter note, always running; Start / Stop is the transport\n- follow a port: the box measures the clock coming in there (tempo, start / stop); that clock goes where the routing sends it, and also to the ports ticked under \"Clock and start / stop go to\"\nLines that work with the clock:\n- Internal clock: start, stop, continue, tap tempo or set the tempo (internal clock only); on a pedal, set tempo sweeps between two tempos\n- MIDI real-time: start, stop or continue on their own, whatever the clock\nAlso on the box in Menu › MIDI › Clock.")));
+      helpText("Clock:\n- off: no clock\n- internal (the box): the box is the clock, 24 ticks per quarter note, always running; Start / Stop is the transport\n- follow a port: the box measures the clock coming in there (tempo, start / stop); that clock goes where the routing sends it, and also to the ports ticked under \"Clock and start / stop go to\"\n- automatic, with a port: the internal clock, until a clock comes in on that port; then the box follows it at once. When it stops coming in for 1 s, the internal clock takes over at the last tempo: standing still after a stop message, running on without one (a cable pulled). Only one clock goes out at a time\nLines that work with the clock:\n- Internal clock: start, stop, continue, tap tempo or set the tempo (internal clock only); on a pedal, set tempo sweeps between two tempos\n- MIDI real-time: start, stop or continue on their own, whatever the clock\nAlso on the box in Menu › MIDI › Clock.")));
 }
 // ---------- remote control of layers (firmware 0.9.41) ----------
 const RC_PORT_TXT = { usb1: "USB 1", usb2: "USB 2", usb3: "USB 3", usb4: "USB 4", net1: "network 1", net2: "network 2", net3: "network 3", net4: "network 4", trs: "TRS IN" };
@@ -774,7 +776,7 @@ const AC_DOC = {
        "What it sends per event:\n- one-time event (press, tap release, toe down …): a\n- held: on / off: a when the switch goes down, b when it comes up\n- continuous: follows the pedal from a (heel) to b (toe) through the line's curve; b smaller than a reverses it",
        "Examples:\n- expression to a filter: continuous → CC 74, 0 → 127\n- a momentary effect: held → CC 80, 127 / 0"],
   cctoggle: ["Remembers on / off: each time the event happens it sends the other value (a, b, a, b …).",
-       "Good to know:\n- use it on \"press\" for a switch that latches\n- the box's LED and display show the toggle state\n- on \"held\" it flips when the switch goes down\n- unplugging the switch while on sends b\n- not for \"continuous\"\nToggle groups (group 1-8, next to the values): turning one CC toggle on turns the others in the same group off (they send their b), like radio buttons. Pressing the one that is on turns it off as usual. Works across switches, pedals and lines, and across layers (Layers › Toggle groups across layers; per group, on by default).\nOn a pedal's \"enters a zone\" it is on while the pedal is in the zone: a on entering, b on leaving. In a group, entering turns the others off, and another one turning on sends b.",
+       "Good to know:\n- use it on \"press\" for a switch that latches\n- the box's LED and display show the toggle state\n- on \"held\" it flips when the switch goes down\n- unplugging the switch while on sends b\n- not for \"continuous\"\nToggle groups (group 1-8, next to the values): turning one CC toggle on turns the others in the same group off (they send their b), like radio buttons. Pressing the one that is on turns it off as usual. Works across switches, pedals and lines, and across layers (Layers › Toggle groups across layers; per group, on by default).\nOn a pedal's \"enters a zone\" it is on while the pedal is in the zone: a on entering, b on leaving. In a group, entering turns the others off, and another one turning on sends b.\nFollows the DAW (tick next to the group): the same CC on the same channel coming in from the computer (on the ports this line sends to) switches the toggle on or off, with its LED and display, without sending anything. A value equal to a = on, b = off, others: the nearest. For 300 ms after the box sent this CC itself, values coming in are ignored (an echo). The other layers follow too. If it comes on this way, the others in its group go off and send their b. In Ableton Live: turn on Remote for Sett's input and its output (Preferences › Link, Tempo & MIDI), else Live sends nothing back.",
        "Examples:\n- a looper or a bypass on one switch: press → CC toggle 85, 127 / 0\n- three amp channels on three switches: each press → CC toggle (own CC), 127 / 0, group 1: only one channel is on\n- a pedal zone in the same group: enters a zone 40 – 90 → CC toggle 87, 127 / 0, group 1: a fourth channel while the pedal is in the middle"],
   ccpulse: ["Sends a, then b 50 ms later: a short button press for the computer.",
        "For software that reacts to a CC as a button and needs it released again: one event gives a complete press and release. Not for \"continuous\".",
@@ -901,8 +903,25 @@ function ccClashes(inp, slots) {                  // [{num, ch, users}] for the 
   }
   return [...seen.values()];
 }
+function rcHit(v) {                                 // 0.9.43: this line sends what remote control listens to (PC 0-7 / the remote CC on its channel)
+  if (!usedLine(v) || !values[0x0610] || !values[0x0610][0] || effCh(v) !== values[0x0612][0]) return false;
+  const a = lineLabels().ac[v[1]], cc = values[0x0613][0];
+  return (a === "pc" && v[2] < 8) || (cc < 128 && CC_ACTIONS.includes(a) && v[2] === cc);
+}
+function askRemote(v, undo) {                       // 0.9.43 (B1 66c): warn right away when a line is set that remote control would react to
+  if (!rcHit(v) || $("ccDlg").open) return;
+  const a = lineLabels().ac[v[1]], ch = values[0x0612][0];
+  $("ccDlgTitle").textContent = "Remote control listens to this";
+  $("ccDlgText").replaceChildren(el("p", { style: "margin:0 0 6px" }, `This line sends ${a === "pc" ? "program change " + v[2] : "CC " + v[2]} on channel ${ch}: the message remote control uses to change the layer (MIDI, ports & routing › Remote control).`),
+    el("p", { class: "hint", style: "margin:0" }, "If the computer sends it back to the box (e.g. a MIDI track that records and plays it, or MIDI thru), the box changes layer. Use another channel for this line or for remote control, unless that is what you want."));
+  $("ccDlgUndo").onclick = async () => { $("ccDlg").close(); await undo(); };
+  $("ccDlgKeep").textContent = "Keep it";
+  $("ccDlgKeep").onclick = () => $("ccDlg").close();
+  if ($("ccDlg").showModal) $("ccDlg").showModal(); else $("ccDlg").setAttribute("open", "");
+}
 function askCc(found, undo) {
   if (!found.length) return;
+  $("ccDlgTitle").textContent = "CC already in use"; $("ccDlgKeep").textContent = "Keep both";
   $("ccDlgText").replaceChildren(...found.map(f => el("div", {}, el("p", { style: "margin:0 0 2px" }, `CC ${f.num} on channel ${f.ch} is also sent by:`),
       el("ul", {}, ...f.users.map(u => el("li", {}, `${inputTitle(u.i)}${values[0x0300] && values[0x0300][u.i] ? " (" + values[0x0300][u.i] + ")" : ""}, line ${linePos(u.i, u.k)}: ${EV_LABEL[u.ev] || u.ev}`))))),
     el("p", { class: "hint", style: "margin:0" }, "The computer can't tell them apart: both move the same control. Keep it if that's what you want, e.g. two switches for one effect."));
@@ -1120,7 +1139,10 @@ function renderInputs(force) {
     // 0.9.34 toggle group (CC toggle on a switch event): one on turns the others in the group off
     const hasTGroups = fwNum >= 934, tgOn = hasTGroups && acName === "cctoggle" && evName !== "cont";
     const tgSel = el("select", { "aria-label": "Toggle group", class: "tgroup", title: "Toggle group: turning this one on turns the others in the group off" }, el("option", { value: 0 }, "no group"), ...[1, 2, 3, 4, 5, 6, 7, 8].map(g => el("option", { value: g }, `group ${g}`)));
-    tgSel.value = tgOn && v[8] <= 8 ? v[8] : 0; tgSel.onchange = () => save(false);
+    tgSel.value = tgOn && (v[8] & 15) <= 8 ? v[8] & 15 : 0; tgSel.onchange = () => save(false);
+    const hasFollow = fwNum >= 943;                 // 0.9.43: CC toggle follows the same CC coming in (the DAW)
+    const fwCb = el("input", { type: "checkbox", "aria-label": "Follow incoming", class: "tfollow" }); fwCb.checked = tgOn && !!(v[8] & 64); fwCb.onchange = () => save(false);
+    const fwLbl = el("label", { class: "hint", style: "white-space:nowrap; display:inline-flex; gap:3px; align-items:center", title: "The same CC coming in (from the DAW, on the ports this line sends to) switches this toggle on or off, without sending anything" }, fwCb, "follows the DAW");
     const cvSel = el("select", { class: "cv", "aria-label": "Curve" }, ...(cvOwn.length ? grouped([["Built in", cvo(cvAll.filter(i => !cvOwn.includes(i)))], ["Your curves (section Curves)", cvo(cvOwn)]]) : cvo(cvAll).map(([i, t]) => el("option", { value: i }, t)))); cvSel.value = v[8] ?? 0;
     const steps = num(v[9] || 8, 2, 32, "Number of steps"); steps.title = "number of steps (2-32)"; steps.style.width = "3.6em";
     // 0.9.23: Out = the routing of "Pedals / switches", or one port only
@@ -1142,7 +1164,7 @@ function renderInputs(force) {
       const gbits = hasGlide ? ((+glSel.value & 15) << 2) | (+glShape.value ? 0x40 : 0) : 0;
       let nv = [+evSel.value, +acSel.value || 1, +cc.value | 0, +a.value | 0, +b.value | 0, +ch.value, +at.value | 0, +outSel.value | 0, +cvSel.value | 0, +steps.value | 0, +hi.value | 0, ds & 0x7F, (ds >> 7) | gbits];
       if (hasTGroups) {                         // 0.9.34: off the continuous lines the curve byte is a CC toggle's group (else 0)
-        if (ev[nv[0]] !== "cont") nv[8] = ac[nv[1]] === "cctoggle" ? +tgSel.value : 0;
+        if (ev[nv[0]] !== "cont") nv[8] = ac[nv[1]] === "cctoggle" ? +tgSel.value | (hasFollow && fwCb.checked ? 64 : 0) : 0;
         else if (evName !== "cont") nv[8] = 0;
       }
       if (fresh && nv[0] && !v[0]) {            // a new line: sensible values to start from
@@ -1178,6 +1200,7 @@ function renderInputs(force) {
       await refreshLineViews(); await refreshLayerInfo(); renderInputs(true);
       const now = values[0x0400][idx], was = prev[k];   // ask only when CC or channel changed, or a new line
       if (usedLine(now) && (!usedLine(was) || was[2] !== now[2] || effCh(was) !== effCh(now))) askCc(ccClashes(inp, [k]), () => restoreLines(inp, prev));
+      if (rcHit(now) && !rcHit(was)) askRemote(now, () => restoreLines(inp, prev));   // 0.9.43
     };
     evSel.onchange = () => save(true);
     for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay, outSel]) f.onchange = () => save(false);
@@ -1189,8 +1212,8 @@ function renderInputs(force) {
     const bpmSave = () => { const t1 = Math.max(30, Math.min(300, +bpm1.value | 0)), t2 = Math.max(30, Math.min(300, +bpm2.value | 0)); a.value = t1 & 127; at.value = t1 >> 7; b.value = t2 & 127; hi.value = t2 >> 7; save(false); };
     bpm1.onchange = bpm2.onchange = bpmSave;
     const clockVals = isClock && v[2] === 5 ? (evName === "cont" ? [bpm1, " ", el("span", { class: "hint" }, "→"), " ", bpm2, " ", el("span", { class: "hint" }, "BPM")] : [bpm1, " ", el("span", { class: "hint" }, "BPM")]) : [];
-    tgSel.disabled = empty;
-    const vals = el("td", { style: "white-space:nowrap" }, ...(isClock ? clockVals : isPc || isAll ? [] : [a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : [])]), ...(tgOn ? [" ", tgSel] : []));
+    tgSel.disabled = empty; fwCb.disabled = empty;
+    const vals = el("td", { style: "white-space:nowrap" }, ...(isClock ? clockVals : isPc || isAll ? [] : [a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : [])]), ...(tgOn ? [" ", tgSel] : []), ...(tgOn && hasFollow ? [" ", fwLbl] : []));
     const users = empty || !CC_ACTIONS.includes(acName) ? [] : ccUsers(v[2], effCh(v), lineInput);
     const tgt = el("select", { class: "ac", "aria-label": "Layer to go to" }, ...grouped([["Layer", [0, 1, 2, 3, 4, 5, 6, 7].map(q => [q, LAYER_TARGET[q]])], ["Move", [8, 9, 10].map(q => [q, LAYER_TARGET[q]])]])); tgt.value = Math.min(v[2], 10); tgt.disabled = empty;
     tgt.onchange = () => { cc.value = tgt.value; save(false); };
