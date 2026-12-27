@@ -476,6 +476,7 @@ function show(sec) {
   if (sec === "gens" && typeof values !== "undefined" && values[0x0800]) renderGens();   // 0.9.15: "used by" follows the lines
   if (sec === "curves" && typeof values !== "undefined" && values[0x0900]) renderCurves();   // 0.9.31
   if (sec === "sysex" && typeof values !== "undefined") renderSysex();   // 0.9.40
+  if (sec === "midi" && typeof values !== "undefined" && values[0x0610]) renderRemote();   // 0.9.42: the line warning follows the lines
   renderNav();
 }
 function renderNav() {
@@ -1657,11 +1658,11 @@ function renderLayers() {
   }
   const psl = P(0x0608);                           // 0.9.41 start layer
   if (psl) {
-    const sl = el("select", { id: "selStartLayer", "aria-label": "Start in layer" },
+    const sl = el("select", { id: "selStartLayer", "aria-label": "Start in layer at power-up" },
       ...LAYER_TARGET.slice(0, 8).map((t, k) => k < n || k === values[0x0608][0] ? el("option", { value: k }, `${t}${values[0x0603] && values[0x0603][k] ? " " + values[0x0603][k] : ""}${k >= n ? " (not in use: A)" : ""}`) : null).filter(Boolean),
       el("option", { value: 8 }, "the last one used"));
     sl.value = values[0x0608][0]; sl.onchange = async () => { sl.value = await setValue(psl, 0, +sl.value); };
-    pick.push(el("div", { class: "row", style: "gap:10px; margin:4px 0 12px; flex-wrap:wrap; align-items:center" }, el("span", {}, "Start in layer"), sl,
+    pick.push(el("div", { class: "row", style: "gap:10px; margin:4px 0 12px; flex-wrap:wrap; align-items:center" }, el("span", {}, "Start in layer at power-up"), sl,
       el("span", { class: "hint" }, "where the box starts after power-up. \"The last one used\" is saved a few seconds after a layer change (not for a held layer); switching off right after a change can start in the one before.")));
   }
   const ptg = P(0x0607);                           // 0.9.36 toggle groups across layers
