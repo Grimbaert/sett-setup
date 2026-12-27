@@ -222,6 +222,8 @@
           <p class="hint" style="margin:0 0 8px">How the ports show up on the computer. "#" = the box ID. USB names change when the box connects again (unplug it, or change USB power); network names at the next power-up. Routing decides what each port carries.</p>
           <div style="overflow-x:auto"><table id="portNames"></table></div></section>
         <section id="clockBox" class="hidden"><h2>Clock</h2><div id="clockUi"></div></section>
+        <section id="rcBox" class="hidden"><div class="row" style="justify-content:space-between; align-items:center"><h2>Remote control</h2><button class="helpbtn" id="btnRcHelp">How does remote control work?</button></div><div id="rcUi"></div>
+          <div class="helpbox hidden" id="rcHelp" role="dialog" aria-label="How remote control works" style="margin:8px 0 0"></div></section>
         <section><h2>Routing</h2>
           <p class="hint" style="margin:0 0 8px">Rows: where MIDI comes from. Columns: where it goes. A port never sends back to itself. TRS IN → TRS OUT is MIDI thru (a synth that echoes its input makes a loop). Ports 1-2 are also in Menu › MIDI › Routing on the box; ports 3-4 only here.</p>
           <div style="overflow-x:auto" id="routes"></div>
@@ -495,12 +497,12 @@ const portShown = name => nPorts() === 4 || !PORT34.has(name);
 function render() {
   renderNav();
   renderLayerPick(); renderLayers(); renderGens(); renderCurves(); renderSysex();
-  wireHelp("btnMidiHelp", "midiHelp", "How ports and routing work", MIDI_HELP); wireHelp("btnLayersHelp", "layersHelp", "How layers work", LAYERS_HELP);
+  wireHelp("btnMidiHelp", "midiHelp", "How ports and routing work", MIDI_HELP); wireHelp("btnRcHelp", "rcHelp", "How remote control works", RC_HELP); wireHelp("btnLayersHelp", "layersHelp", "How layers work", LAYERS_HELP);
   renderInputs();
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
   const known = new Set([0x0300, 0x0301, 0x0302, 0x0A00, 0x0A01, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
-    0x0108, 0x0109, 0x010A, 0x010B, 0x010C, 0x010D, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814, 0x0900, 0x0901, 0x0902, 0x0903, 0x0904, 0x0905, 0x0906, 0x0907, 0x0910, 0x0911]);   // 0.9.31: curves (own section)   // 0.9.16: generators (own section)
+    0x0108, 0x0109, 0x010A, 0x010B, 0x010C, 0x010D, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814, 0x0900, 0x0901, 0x0902, 0x0903, 0x0904, 0x0905, 0x0906, 0x0907, 0x0910, 0x0911, 0x0608, 0x0610, 0x0611, 0x0612, 0x0613]);   // 0.9.41: start layer, remote control   // 0.9.31: curves (own section)   // 0.9.16: generators (own section)
   const LABEL = { 0x0021: "Keyboard layout", 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages", 0x0016: "Clock messages", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
   for (const p of params) {
@@ -593,6 +595,43 @@ function renderClock() {
         el("button", { onclick: () => { clockHelpOpen = false; $("clockHelp").classList.add("hidden"); } }, "Close")),
       helpText("Clock:\n- off: no clock\n- internal (the box): the box is the clock, 24 ticks per quarter note, always running; Start / Stop is the transport\n- follow a port: the box measures the clock coming in there (tempo, start / stop); that clock goes where the routing sends it, and also to the ports ticked under \"Clock and start / stop go to\"\nLines that work with the clock:\n- Internal clock: start, stop, continue, tap tempo or set the tempo (internal clock only); on a pedal, set tempo sweeps between two tempos\n- MIDI real-time: start, stop or continue on their own, whatever the clock\nAlso on the box in Menu › MIDI › Clock.")));
 }
+// ---------- remote control of layers (firmware 0.9.41) ----------
+const RC_PORT_TXT = { usb1: "USB 1", usb2: "USB 2", usb3: "USB 3", usb4: "USB 4", net1: "network 1", net2: "network 2", net3: "network 3", net4: "network 4", trs: "TRS IN" };
+function rcWarning() {                              // lines of the active layer that send program changes (or the remote CC) on the remote channel
+  if (!values[0x0610] || !values[0x0610][0] || !values[0x0400]) return "";
+  const ch = values[0x0612][0], cc = values[0x0613][0], ac = lineLabels().ac, hits = [];
+  for (let i = 0; i < 14; i++) for (let k = 0; k < 8; k++) {
+    const v = values[0x0400][i * 8 + k]; if (!usedLine(v) || effCh(v) !== ch) continue;
+    const a = ac[v[1]];
+    if ((a === "pc" && v[2] < 8) || (cc < 128 && CC_ACTIONS.includes(a) && v[2] === cc)) { hits.push(inputTitle(i)); break; }
+  }
+  return hits.length ? `⚠ ${hits.join(", ")} send${hits.length > 1 ? "" : "s"} ${cc < 128 ? "a program change or CC " + cc : "a program change"} on channel ${ch}. If the computer sends it back to the box, it changes the layer. Use another channel for one of them.` : "";
+}
+function renderRemote() {
+  const po = P(0x0610); $("rcBox").classList.toggle("hidden", !po); if (!po) return;
+  const on = values[0x0610][0], pp = P(0x0611), pch = P(0x0612), pcc = P(0x0613);
+  const onSel = control(po, 0, () => renderRemote()); onSel.id = "selRemote"; onSel.setAttribute("aria-label", "Remote control");
+  const portSel = el("select", { id: "selRcPort", "aria-label": "Remote control port" });
+  {   // as the clock list: USB, network, TRS (only the ports the box has)
+    const opt = n => { const i = pp.labels.indexOf(n); return i >= 0 && portShown(n) ? el("option", { value: i }, RC_PORT_TXT[n] || n) : null; };
+    const grp = (label, ns) => { const o = ns.map(opt).filter(Boolean); return o.length ? el("optgroup", { label }, ...o) : []; };
+    portSel.replaceChildren(grp("USB", ["usb1", "usb2", "usb3", "usb4"]), grp("Network", ["net1", "net2", "net3", "net4"]), grp("TRS", ["trs"]));
+    portSel.value = values[0x0611][0];
+    portSel.onchange = async () => { portSel.value = await setValue(pp, 0, +portSel.value); };
+  }
+  const chSel = el("select", { id: "selRcCh", "aria-label": "Remote control channel" }, ...Array.from({ length: 16 }, (_, k) => el("option", { value: k + 1 }, String(k + 1))));
+  chSel.value = values[0x0612][0]; chSel.onchange = async () => { chSel.value = await setValue(pch, 0, +chSel.value); renderRemote(); };
+  const ccSel = el("select", { id: "selRcCC", "aria-label": "Remote control CC" }, el("option", { value: 128 }, "off"), ...Array.from({ length: 128 }, (_, k) => el("option", { value: k }, `CC ${k}`)));
+  ccSel.value = values[0x0613][0]; ccSel.onchange = async () => { ccSel.value = await setValue(pcc, 0, +ccSel.value); renderRemote(); };
+  for (const c of [onSel, portSel, chSel, ccSel]) { c.disabled = c !== onSel && !on; c.style.height = "36px"; c.style.boxSizing = "border-box"; c.style.margin = "0"; }
+  const f = (t, c) => el("label", { style: "display:flex; flex-direction:column; gap:4px" }, el("span", { class: "hint" }, t), c);
+  const warn = rcWarning();
+  $("rcUi").replaceChildren(
+    el("p", { class: "hint", style: "margin:0 0 8px" }, "A DAW, synth or other controller changes the box's layer: program change 1-8 (0-7 in MIDI numbers) = layer A-H."),
+    el("div", { class: "row", style: "gap:16px; flex-wrap:wrap; align-items:flex-end" }, f("Remote control", onSel), f("Listens on", portSel), f("Channel", chSel), f("CC (optional)", ccSel)),
+    warn ? el("p", { id: "rcWarn", style: "margin:8px 0 0; color:#b45309; font-weight:600" }, warn) : el("span", { id: "rcWarn" }));
+}
+const RC_HELP = "Remote control lets a DAW, a synth or another controller change the box's layer with ordinary MIDI messages, on one port and one channel.\nWhat it listens to:\n- program change 0-7 (MIDI numbers) = layer A-H. In Ableton Live a clip's program numbers count from 1, so program 1 = layer A, 2 = B …\n- the CC (if set): value 0-7 = layer A-H, 8 next, 9 previous, 10 back (as the Layer action)\nWhat happens:\n- the same as a layer change by foot: pick-up or value scaling, the layer screen (with the port on top, e.g. USB 1 IN) and this page follow\n- a layer that isn't in use is ignored; the layer that is already active: nothing happens\n- a held (momentary) layer: the remote change wins, letting go no longer goes back\n- the program changes 0-7 and that CC on that channel are not passed on; everything else on the port is routed as before\nLoops: the box never sends its layer by itself. But a line that sends a program change on the remote channel, echoed back by the computer, would change the layer: the page warns about it. That's why remote control is off and on channel 16 by default.\nIn Live: Preferences › Link, Tempo & MIDI › MIDI Ports: Sett's output needs \"Track\" on to send clip program changes; set the clip's Program in the clip's Launch box (or a MIDI track sending to Sett).";
 let clockHelpOpen = false;   // 0.9.24
 let pickupHelpOpen = false;  // 0.9.25
 let restartWait = null;   // 0.9.21: the box restarts after a change of ports: connect again when it's back
@@ -634,7 +673,7 @@ function renderMidi() {
       el("span", { class: "hint" }, "All notes off, all sound off and sustain off on every port and all 16 channels, whatever the routing. Also in Menu › MIDI and as a line action.")] : [])));
   { const ppn = P(0x0406), b = $("btnPanicMidi");   // 0.9.25
     if (b) b.onclick = async () => { await setValue(ppn, 0, 1); log("MIDI panic: all notes off on every port"); b.textContent = "Sent ✓"; setTimeout(() => b.textContent = "MIDI panic", 1200); }; }
-  renderClock();
+  renderClock(); renderRemote();
   // port names (0.8.1): one row per port, USB and network side by side (0.9.21: ports 3-4 with 4 ports)
   const pp = P(0x0500);
   if (pp) {
@@ -1288,8 +1327,8 @@ function renderLayerPick() {
 // ---------- 0.9.15 generators ----------
 
 // 0.9.32: help boxes for MIDI / ports / routing and layers (static texts)
-const MIDI_HELP = "The box is a USB MIDI device and (with the network on) a network MIDI device, with the same ports on both.\nMIDI card:\n- Global channel: the channel of every line set to \"global\"\n- Ports: 2 or 4 USB ports and network sessions; the box saves and restarts when you change it\n- MIDI panic: all notes off, all sound off and sustain off on every port and channel (also a line action and in Menu › MIDI)\nPorts:\n- USB 1 / network 1 (\"Sett\"): the pedals and this setup page\n- USB 2 / network 2 (\"Sett MIDI\"): a MIDI interface for TRS IN / OUT by default\n- USB 3-4 / network 3-4: free ports, bridged USB ⇄ network by default\nRouting (rows: from, columns: to):\n- Pedals / switches: where the lines send (a line can pick one port itself: Output & timing › out)\n- each port's input: where MIDI coming in goes, e.g. USB 2 → TRS OUT drives a synth\n- Standard routes: back to the defaults\nClock: the box's own MIDI clock or the one it follows (How does the clock work?).";
-const LAYERS_HELP = "A layer is a full set of lines for all inputs; up to 8 (A-H). The box plays one layer at a time.\nHow they fit together:\n- Layer A has lines for every input\n- B-H are based on another layer (or on nothing): an input you don't change takes the base's lines\n- Own lines: change a line in B and that input gets its own lines in B (a copy of the base's, then your change); Use A's lines again undoes it\n- Share switch state: an input with own lines keeps its own toggle states, unless share is on\n- Name: shown on the box when you switch\nSwitching:\n- a line with the action Layer (A-H, next, previous, back; on \"held\" only while the switch is down)\n- Menu › Layer on the box, or the Layer list at the top of this page\nPedals after a layer change: off (jump), pick-up or value scaling (What do these mean?). Layers in use: how far next / previous go. Curves and generators are the same in every layer.\nInput names: each layer has its own (Inputs & lines › Name, in the layer that is playing); an empty name takes the name of the layer it is based on.\nToggle groups across layers: per group 1-8 (all on by default). On: a CC toggle that turns on also turns off the toggles of its group in the other layers (they send their b). Off: a group only works inside the layer that is playing.";
+const MIDI_HELP = "The box is a USB MIDI device and (with the network on) a network MIDI device, with the same ports on both.\nMIDI card:\n- Global channel: the channel of every line set to \"global\"\n- Ports: 2 or 4 USB ports and network sessions; the box saves and restarts when you change it\n- MIDI panic: all notes off, all sound off and sustain off on every port and channel (also a line action and in Menu › MIDI)\nPorts:\n- USB 1 / network 1 (\"Sett\"): the pedals and this setup page\n- USB 2 / network 2 (\"Sett MIDI\"): a MIDI interface for TRS IN / OUT by default\n- USB 3-4 / network 3-4: free ports, bridged USB ⇄ network by default\nRouting (rows: from, columns: to):\n- Pedals / switches: where the lines send (a line can pick one port itself: Output & timing › out)\n- each port's input: where MIDI coming in goes, e.g. USB 2 → TRS OUT drives a synth\n- Standard routes: back to the defaults\nClock: the box's own MIDI clock or the one it follows (How does the clock work?).\nRemote control: a DAW or controller changes the layer with program change 0-7 or a CC (How does remote control work?).";
+const LAYERS_HELP = "A layer is a full set of lines for all inputs; up to 8 (A-H). The box plays one layer at a time.\nHow they fit together:\n- Layer A has lines for every input\n- B-H are based on another layer (or on nothing): an input you don't change takes the base's lines\n- Own lines: change a line in B and that input gets its own lines in B (a copy of the base's, then your change); Use A's lines again undoes it\n- Share switch state: an input with own lines keeps its own toggle states, unless share is on\n- Name: shown on the box when you switch\nSwitching:\n- a line with the action Layer (A-H, next, previous, back; on \"held\" only while the switch is down)\n- Menu › Layer on the box, or the Layer list at the top of this page\nPedals after a layer change: off (jump), pick-up or value scaling (What do these mean?). Layers in use: how far next / previous go. Curves and generators are the same in every layer.\nInput names: each layer has its own (Inputs & lines › Name, in the layer that is playing); an empty name takes the name of the layer it is based on.\nToggle groups across layers: per group 1-8 (all on by default). On: a CC toggle that turns on also turns off the toggles of its group in the other layers (they send their b). Off: a group only works inside the layer that is playing.\nStart in layer: the layer the box starts in after power-up (A by default), or the last one used.\nRemote control (MIDI, ports & routing): a DAW or another controller can change the layer with a program change or a CC.";
 function wireHelp(btn, box, title, text) {
   const b = $(btn), h = $(box); if (!b || !h) return;
   h.replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, title), el("button", { onclick: () => h.classList.add("hidden") }, "Close")), helpText(text));
@@ -1615,6 +1654,15 @@ function renderLayers() {
       el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "Pedals after a layer change"),
         el("button", { onclick: () => { pickupHelpOpen = false; $("pickupHelp").classList.add("hidden"); } }, "Close")),
       helpText("After a layer change a pedal can be somewhere else than where its CC was left. What a continuous CC line does then:\n- off (jump): sends the pedal's position at once; the value jumps\n- pick-up: sends nothing until the pedal reaches the value the box last sent on that CC and channel (or moves fast past it), then follows. While a pedal waits, the box shows the old value with an arrow (▲ move toe-wards, ▼ heel-wards) and a notch in the pedal's bar where it will pick up\n- value scaling: starts from the old value and moves at once, in proportion: from where the pedal is to the toe it goes from the old value to the top of the line's range, to the heel down to the bottom; at the toe or heel both meet and the line follows the pedal again. If the old value is already at the bottom (or top), moving further that way does nothing until you turn back. While a line scales, the box shows the value it sends with ▲ / ▼ for the way(s) that still change it; the value blinks while moving the pedal changes nothing\nSend all states sends everything at once, also pedals that are still waiting or scaling. A CC the box hasn't sent yet just follows the pedal.\nA pedal that doesn't move after the change: with off its new CC goes out at once; with pick-up only a CC the box hasn't sent yet goes out at once; with value scaling nothing goes out until it moves.")));
+  }
+  const psl = P(0x0608);                           // 0.9.41 start layer
+  if (psl) {
+    const sl = el("select", { id: "selStartLayer", "aria-label": "Start in layer" },
+      ...LAYER_TARGET.slice(0, 8).map((t, k) => k < n || k === values[0x0608][0] ? el("option", { value: k }, `${t}${values[0x0603] && values[0x0603][k] ? " " + values[0x0603][k] : ""}${k >= n ? " (not in use: A)" : ""}`) : null).filter(Boolean),
+      el("option", { value: 8 }, "the last one used"));
+    sl.value = values[0x0608][0]; sl.onchange = async () => { sl.value = await setValue(psl, 0, +sl.value); };
+    pick.push(el("div", { class: "row", style: "gap:10px; margin:4px 0 12px; flex-wrap:wrap; align-items:center" }, el("span", {}, "Start in layer"), sl,
+      el("span", { class: "hint" }, "where the box starts after power-up. \"The last one used\" is saved a few seconds after a layer change (not for a held layer); switching off right after a change can start in the one before.")));
   }
   const ptg = P(0x0607);                           // 0.9.36 toggle groups across layers
   if (ptg) {
