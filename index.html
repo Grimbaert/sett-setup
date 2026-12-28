@@ -55,6 +55,7 @@
   .card { border:1px solid var(--line); border-radius:8px; padding:12px; }
   .card .cap { font-size:12px; color:var(--mute); margin-bottom:6px; }
   .card .note { font-size:12px; color:var(--mute); margin-top:6px; }
+  .cfield { display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:40px; }
   .field { display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:40px; }
   .gflds { display:grid; grid-template-columns:repeat(4, max-content); gap:10px 18px; margin-bottom:10px; align-items:start; } @media (max-width:820px) { .gflds { grid-template-columns:repeat(2, max-content); } } .gfield { display:flex; flex-direction:column; gap:4px; min-width:130px; } .gfield select { width:auto; flex:none; }
   .kv3 .hint { font-size:14px; color:inherit; }
@@ -110,6 +111,12 @@
   #lines td, #lines th { padding-left:2px; padding-right:6px; } #lines { font-size:13px; width:auto; }   /* 0.9.30: columns hug their content (no spreading) */
   .linesWrap { overflow-x:auto; }
   .soonbox { color:var(--mute); }
+  .coming { color:var(--mute); } .coming select, .coming input, .coming button, select.coming, option:disabled { opacity:.6; }   /* 0.9.48: greyed steps to come */
+  .ctag { border:1px solid currentColor; border-radius:4px; padding:0 4px; margin-left:4px; font-size:10px; }
+  .lcard h3 { margin:0 0 8px; font-size:16px; }
+  details.fold > summary { cursor:pointer; font-size:14px; color:var(--acc); margin-top:10px; }
+  table.tg td { padding:5px 6px; border-bottom:1px solid var(--line2); font-size:13px; vertical-align:middle; } table.tg tr.off td { color:var(--mute); }
+  .chips .chip, a.chip { display:inline-block; border:1px solid var(--line); border-radius:12px; padding:1px 8px; margin:1px 4px 1px 0; font-size:12px; text-decoration:none; color:inherit; }
   .cvwrap { display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start; }
   .cvsvg { background:var(--card); border:1px solid var(--line); border-radius:8px; touch-action:none; user-select:none; max-width:100%; }
   .cvsvg .pt { cursor:ns-resize; } .cvsvg .pt:hover, .cvsvg .pt.drag { fill:var(--acc); }
@@ -124,7 +131,7 @@
 <body>
 <header>
   <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="settPeekClip"><rect width="100" height="100" rx="18.0"/></clipPath></defs><rect width="100" height="100" rx="18.0" fill="#15171B"/><g clip-path="url(#settPeekClip)"><path fill="#F4F1EA" fill-rule="nonzero" d="M47.66,53.40 L46.43,53.79 L45.74,54.47 L45.36,55.70 L45.74,56.94 L46.43,57.62 L47.66,58.00 L48.89,57.62 L49.57,56.94 L49.96,55.70 L49.57,54.47 L48.89,53.79Z M17.79,53.40 L16.55,53.79 L15.87,54.47 L15.49,55.70 L15.87,56.94 L16.55,57.62 L17.79,58.00 L19.02,57.62 L19.70,56.94 L20.09,55.70 L19.70,54.47 L19.02,53.79Z M95.70,49.79 L95.53,50.04 L95.83,50.55 L95.91,51.40 L97.23,51.96 L97.62,52.43 L97.62,53.70 L98.38,54.38 L99.74,54.47 L100.43,54.94 L100.13,55.70 L99.28,55.79 L98.21,55.49 L97.91,56.00 L98.30,56.26 L100.98,56.09 L102.21,56.77 L102.21,58.00 L102.89,58.98 L102.81,60.00 L103.19,60.98 L104.81,61.53 L106.47,62.81 L107.49,64.98 L108.47,66.26 L108.34,67.19 L108.55,67.40 L110.55,67.96 L111.83,69.11 L113.45,71.32 L113.23,73.02 L113.70,74.26 L114.30,74.55 L114.60,74.00 L114.60,68.17 L114.09,67.40 L112.68,67.11 L112.09,66.64 L112.17,64.81 L110.77,62.68 L108.34,60.30 L108.00,59.32 L105.96,56.47 L103.19,53.70 L102.13,53.19 L100.89,51.87 L99.15,51.32 L98.21,50.26 L96.21,49.66Z M86.26,47.06 L86.26,47.49 L86.64,47.83 L88.26,48.13 L89.40,48.89 L90.94,49.36 L91.91,50.34 L93.32,52.55 L94.09,52.94 L94.68,52.64 L94.68,52.17 L94.09,51.19 L94.38,49.79 L94.09,49.36 L93.23,49.11 L92.38,48.04 L91.40,47.66 L90.38,47.57 L88.72,46.89 L86.43,46.89Z M9.91,40.47 L8.77,42.68 L8.38,44.60 L7.53,46.30 L7.23,48.04 L5.91,50.89 L6.13,58.00 L7.06,61.28 L7.06,62.30 L7.83,63.83 L8.13,65.87 L8.38,66.13 L9.45,66.13 L9.83,67.19 L10.43,67.49 L10.43,66.43 L10.72,65.74 L10.13,65.66 L10.04,64.81 L10.51,64.43 L10.98,64.81 L10.89,65.57 L12.26,65.66 L13.19,66.04 L13.79,67.19 L14.43,67.57 L15.11,66.51 L15.19,65.66 L14.81,64.60 L14.04,63.83 L12.72,61.15 L12.72,56.55 L12.89,55.49 L12.04,54.26 L11.74,52.72 L11.06,52.34 L10.60,51.57 L10.72,49.28 L11.83,48.34 L11.83,47.83 L11.28,46.60 L11.96,42.00 L12.51,40.77 L12.13,40.47Z M26.30,31.87 L26.13,33.28 L25.83,33.66 L24.85,34.17 L24.38,36.26 L23.74,37.32 L23.83,39.32 L23.23,40.60 L22.09,44.89 L21.32,46.30 L21.62,47.83 L21.53,49.36 L22.55,51.79 L22.38,55.40 L22.77,56.68 L22.77,59.23 L22.00,61.62 L21.70,66.13 L19.70,69.11 L18.72,70.17 L17.96,72.34 L16.34,73.62 L16.43,76.09 L16.17,77.15 L16.55,79.53 L16.72,79.36 L16.85,77.70 L17.40,75.70 L19.02,72.94 L21.15,71.32 L24.09,70.17 L25.53,70.17 L26.89,70.47 L27.53,70.17 L30.89,70.26 L31.87,69.96 L33.66,71.49 L35.02,71.87 L36.17,72.64 L37.40,73.79 L38.47,75.70 L39.23,78.47 L39.15,80.89 L38.64,81.74 L38.64,82.51 L38.94,82.89 L39.53,82.89 L40.30,82.04 L41.53,81.53 L43.74,79.53 L44.13,79.66 L44.43,80.13 L44.21,81.36 L45.53,82.04 L45.53,80.98 L45.28,80.51 L45.53,79.91 L47.06,79.53 L47.74,80.13 L48.13,80.13 L48.72,79.74 L48.81,79.45 L48.60,79.23 L47.66,79.36 L47.28,79.15 L47.19,78.47 L47.49,78.13 L48.13,77.83 L50.13,78.13 L51.02,77.45 L52.17,77.06 L54.64,75.02 L56.85,74.09 L57.40,74.00 L58.77,74.38 L61.06,74.38 L64.51,72.77 L65.66,72.77 L67.19,72.26 L69.11,72.34 L70.04,71.49 L71.57,71.02 L72.00,70.64 L72.26,69.70 L73.79,69.70 L75.79,68.94 L76.38,69.28 L76.94,70.26 L78.21,70.34 L78.85,71.40 L80.77,71.87 L81.36,72.47 L82.04,73.70 L82.60,73.70 L83.83,73.23 L84.26,73.40 L84.72,74.17 L85.96,74.17 L86.13,74.68 L85.28,76.60 L85.36,77.06 L86.04,77.06 L87.02,76.60 L88.04,77.06 L89.19,76.00 L89.79,75.79 L90.17,76.00 L90.26,76.47 L89.70,77.45 L88.55,78.00 L88.43,78.38 L88.64,78.47 L90.09,77.83 L91.79,78.21 L93.62,77.62 L94.30,77.62 L95.23,78.13 L95.15,79.36 L96.77,80.43 L97.74,80.60 L98.60,81.96 L99.91,82.43 L102.34,82.30 L102.89,81.96 L102.81,81.66 L101.57,81.36 L101.36,81.06 L102.51,79.45 L102.43,78.89 L101.66,78.30 L102.13,77.23 L102.04,76.68 L102.89,75.91 L105.28,75.79 L105.57,75.23 L105.11,74.85 L103.87,74.77 L102.60,75.62 L101.28,75.70 L100.60,75.02 L100.98,73.11 L99.91,72.00 L99.83,71.40 L100.21,70.64 L101.87,68.94 L101.57,68.64 L100.30,68.26 L99.74,67.66 L99.66,66.89 L100.13,66.34 L100.98,66.04 L101.36,65.57 L101.28,65.28 L100.68,65.19 L99.91,65.57 L99.15,65.57 L98.13,65.19 L97.36,63.83 L96.68,63.83 L95.91,64.21 L95.53,64.13 L94.94,62.98 L94.09,62.04 L92.38,61.83 L91.70,61.36 L91.40,59.74 L91.15,59.32 L89.79,58.98 L89.02,58.38 L85.87,56.85 L83.66,54.26 L82.30,54.26 L81.74,53.87 L81.66,53.40 L81.91,52.72 L81.74,51.79 L80.89,50.89 L79.06,50.34 L78.38,49.66 L78.85,48.43 L78.85,46.89 L78.47,45.83 L78.77,43.23 L78.00,42.47 L78.21,41.23 L77.23,40.38 L76.94,39.40 L76.09,39.70 L74.64,41.83 L73.79,42.68 L73.40,42.77 L72.94,42.47 L72.26,41.36 L71.23,41.23 L70.72,40.47 L69.40,39.83 L68.34,40.09 L67.11,39.83 L66.64,39.23 L65.96,37.40 L65.28,37.53 L63.66,38.94 L62.51,39.23 L62.38,40.47 L62.00,41.45 L60.09,43.06 L59.23,44.51 L58.77,46.72 L57.53,48.81 L56.85,51.32 L56.77,53.02 L55.23,54.85 L54.17,57.79 L53.96,59.91 L52.26,62.30 L50.64,63.53 L48.13,64.51 L47.83,64.81 L47.57,66.04 L47.96,66.98 L47.36,67.66 L46.60,68.04 L46.30,68.51 L46.51,69.49 L46.21,70.94 L46.30,72.34 L45.74,73.70 L45.06,73.79 L44.60,73.32 L44.21,72.34 L42.47,71.02 L40.94,69.28 L40.09,69.02 L38.94,67.57 L38.64,66.72 L38.77,63.74 L39.02,62.98 L38.77,60.09 L39.23,57.91 L40.30,56.26 L40.68,54.64 L40.77,52.72 L41.83,50.81 L43.91,48.51 L44.13,48.04 L44.00,46.60 L43.15,44.68 L42.68,41.15 L42.00,40.17 L42.47,38.38 L42.30,37.11 L42.47,35.32 L43.74,33.57 L43.62,31.40 L43.91,29.74 L44.77,28.60 L44.60,27.57 L45.66,26.21 L46.60,25.74 L46.98,24.85 L46.04,24.68 L44.51,24.98 L43.62,24.51 L42.98,24.51 L40.77,25.15 L39.02,24.98 L37.40,24.38 L36.47,24.38 L35.32,24.77 L33.57,24.60 L32.72,24.98 L31.49,24.98 L30.04,27.28 L29.06,28.21 L28.60,30.04 L27.45,31.40 L26.60,31.57Z M55.79,22.21 L55.40,24.09 L55.49,24.68 L57.02,25.15 L57.70,26.13 L59.70,27.28 L60.38,26.98 L62.89,24.21 L63.91,22.47 L66.98,21.53 L67.96,21.70 L69.11,22.30 L69.87,23.06 L70.26,23.83 L71.79,24.98 L72.64,26.13 L73.70,28.72 L74.17,29.28 L74.55,29.28 L76.09,27.45 L76.17,26.81 L75.91,25.62 L76.85,22.68 L76.85,22.09 L76.38,21.53 L75.70,21.70 L73.11,21.53 L71.40,20.38 L69.79,19.79 L68.34,18.64 L66.89,18.64 L64.98,17.87 L64.43,17.87 L63.28,18.47 L62.00,18.47 L60.09,19.40 L58.85,20.38 L56.26,21.53Z M24.60,21.02 L23.83,19.62 L22.94,18.85 L21.53,18.64 L19.79,17.79 L17.96,17.79 L15.87,18.47 L14.43,19.53 L12.81,19.32 L11.45,21.53 L10.89,23.32 L10.89,24.00 L11.19,24.77 L11.66,25.06 L12.72,23.83 L13.87,23.23 L15.40,21.79 L17.70,21.23 L18.17,21.45 L19.40,22.68 L19.87,24.30 L20.68,24.51 L21.53,24.00 L22.47,23.91 L23.74,23.15 L24.47,22.09Z"/></g></svg><h1>Sett setup</h1>
-  <span class="hint" id="pageVer" title="The version of this page. Reload the page (Shift + reload) after a firmware update">page 0.9.47</span>
+  <span class="hint" id="pageVer" title="The version of this page. Reload the page (Shift + reload) after a firmware update">page 0.9.47b</span>
   <span class="status" id="status">not connected</span>
   <span class="spacer"></span>
   <label id="layerPick" class="hidden" style="display:flex; gap:6px; align-items:center">Layer <select id="selLayer" aria-label="Active layer (what the box plays and what you edit)"></select></label>
@@ -199,7 +206,7 @@
     </section>
 
     <section data-sec="layers">
-      <div class="row" style="justify-content:space-between; align-items:center"><h2>Layers</h2><button class="helpbtn" id="btnLayersHelp">How do layers work?</button></div>
+      <div class="row" style="justify-content:space-between; align-items:center"><h2>Layers &amp; toggle groups</h2><button class="helpbtn" id="btnLayersHelp">How do layers work?</button></div>
       <div class="helpbox hidden" id="layersHelp" role="dialog" aria-label="How layers work" style="margin:0 0 8px"></div>
       <p class="lead">Up to 8 sets of lines. A line with the action "Layer" switches while you play. A layer is based on another: every input you don't change there takes its lines from the base, switch states too. The layer you pick here (or at the top) is the one the box plays and the one you edit.</p>
       <p class="hint hidden" id="layersSoon">This box's firmware has no layers yet (0.9.2 or newer): <a href="https://grimbaert.github.io/sett-setup/demo/">see them in the demo</a>.</p>
@@ -236,6 +243,41 @@
       </div>
     </section>
 
+    <section data-sec="selectors" class="coming">   <!-- 0.9.48: layout preview of step C2 -->
+      <div class="row" style="justify-content:space-between; align-items:center"><h2>Selectors <span class="tag t-later ctag">C2</span></h2><button class="helpbtn" disabled>How do selectors work?</button></div>
+      <p class="lead">Rotary switches inside the box, up to 8, with up to 8 named positions. A line can work "only when" a selector is in certain positions, so one pedal or switch can do several jobs. A selector changing never sends anything itself.</p>
+      <div class="card"><table class="tg"><tr><th>Selector</th><th>Positions</th><th>Now</th><th>At the end</th><th>Back to start after</th><th>Used by</th></tr>
+        <tr><td><b>S1 PEDAL</b></td><td class="chips"><span class="chip">1 VOLUME</span><span class="chip">2 WAH</span><span class="chip">3 DELAY</span></td><td><button disabled>VOLUME ▸</button></td><td>wrap</td><td>off</td><td class="chips"><span class="chip">SW1 tip: next</span><span class="chip">P1: CC 7 only when VOLUME</span><span class="chip">P1: CC 11 only when WAH</span></td></tr>
+        <tr><td><b>S2 LOOPER</b></td><td class="chips"><span class="chip">1 REC</span><span class="chip">2 PLAY</span><span class="chip">3 STOP</span></td><td><button disabled>REC ▸</button></td><td>wrap</td><td>off</td><td class="chips"><span class="chip">P2 tip: next (steps)</span></td></tr>
+        <tr><td><b>S3 SHIFT</b></td><td class="chips"><span class="chip">1 off</span><span class="chip">2 on</span></td><td><button disabled>off ▸</button></td><td>stop</td><td>off</td><td class="chips"><span class="chip">P2 ring: held → on</span></td></tr>
+        <tr class="off"><td colspan="6" class="hint">S4-S8 empty <button disabled>+ Selector</button> <button disabled>off / on preset</button></td></tr></table>
+        <div class="hint" style="margin-top:8px">Edit a selector: name, 2-8 positions with names, start position, wrap or stop, back to the start after 0.5-30 s. Click "Now" to try. On the box: Menu › Selectors.</div></div>
+    </section>
+
+    <section data-sec="setlist" class="coming">   <!-- 0.9.48: layout preview of steps E and F -->
+      <h2>Set list &amp; favourites <span class="tag t-later ctag">E · F</span></h2>
+      <p class="lead">The set list: the layers of a gig in order, each step with a song or part name. Lines step through it (next, previous, first, browse). Favourites: up to 4 states saved by foot and called back.</p>
+      <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap:16px">
+        <div class="card"><b>Set list <span class="tag t-later ctag">E</span></b>
+          <table class="tg" style="margin-top:6px"><tr><th></th><th>#</th><th>Layer</th><th>Name</th><th></th></tr>
+            <tr><td>⋮⋮</td><td>1</td><td>A Verse</td><td>Intro song</td><td><button disabled>⧉</button> <button disabled>✕</button></td></tr>
+            <tr><td>⋮⋮</td><td>2</td><td>C Lead</td><td>Song 2</td><td><button disabled>⧉</button> <button disabled>✕</button></td></tr>
+            <tr style="background:var(--accbg)"><td>⋮⋮</td><td>3 ▶</td><td>A Verse</td><td>Ballad</td><td><button disabled>⧉</button> <button disabled>✕</button></td></tr>
+            <tr><td>⋮⋮</td><td>4</td><td>B Chorus</td><td>Encore</td><td><button disabled>⧉</button> <button disabled>✕</button></td></tr></table>
+          <div class="row" style="margin-top:8px"><button disabled>+ Step</button><button disabled>Insert before</button></div>
+          <div class="field"><span>At the end</span><select disabled><option>stop</option></select></div>
+          <div class="field"><span>Browse steps through</span><select disabled><option>the set list</option></select></div>
+          <div class="hint">Drag ⋮⋮ to reorder. The box shows the previous step small, the current one big, the next small.</div></div>
+        <div class="card"><b>Favourites <span class="tag t-later ctag">F</span></b>
+          <table class="tg" style="margin-top:6px"><tr><th></th><th>Holds</th><th>Saved</th><th></th></tr>
+            <tr><td><b>F1</b></td><td>layer B, 3 toggles on, 2 pedal values, 120 BPM</td><td class="hint">by foot, 21:42</td><td><button disabled>Recall</button></td></tr>
+            <tr><td><b>F2</b></td><td class="hint">empty</td><td></td><td></td></tr>
+            <tr><td><b>F3</b></td><td class="hint">empty</td><td></td><td></td></tr>
+            <tr><td><b>F4</b></td><td class="hint">empty</td><td></td><td></td></tr></table>
+          <div class="hint" style="margin-top:6px">Save and recall with a line (action "favourite"), e.g. tap release → recall F1, long press → save F1. Recalling the same one again goes back to how it was before.</div></div>
+      </div>
+    </section>
+
     <section data-sec="curves">
       <div class="row" style="justify-content:space-between; align-items:center"><h2>Curves</h2><button class="helpbtn hidden" id="btnCurveHelp">How do I draw a curve?</button></div>
       <p class="lead">Your own curves, drawn by hand: how a pedal line turns the pedal's travel into the value it sends. Pick one for a line in Inputs › Curve, next to the built-in ones. The same curves in every layer.</p>
@@ -257,14 +299,20 @@
     </section>
 
     <section data-sec="backup">
-      <h2>Backup & updates</h2>
+      <h2>Profiles &amp; backup</h2>
       <div class="grid">
         <div class="card"><b>Backup / restore</b><div class="hint" style="margin:4px 0 8px">Every setting incl. calibrations, names, lines, layers, curves and generators to a .sett file, and back (restoring saves at once). Backups from firmware before 0.9.33 don't fit newer firmware.</div>
           <div class="row"><button id="btnBackup">Back up to a file</button><button id="btnRestore">Restore from a file…</button><input type="file" id="fileRestore" accept=".sett" class="hidden"></div></div>
         <div class="card"><b>Firmware update</b><div class="hint" style="margin:4px 0 8px">Reboot into update mode, then copy the .uf2 onto the drive that appears.</div><button id="btnBoot">Firmware update…</button></div>
         <div class="card"><b>Connection</b><div class="hint" style="margin:4px 0 8px">Talk to the box over another MIDI port, e.g. the network session instead of USB.</div><button id="btnPorts">Use another MIDI port…</button></div>
         <div class="card"><b>Factory reset</b><div class="hint" style="margin:4px 0 8px">All settings back to the defaults: names, calibrations, lines, layers, curves, generators, routing, display, network. The same as Menu › Settings &amp; info › Reset all settings on the box, or holding BACK + ENTER at power-up.</div><button id="btnReset" class="danger">Factory reset…</button></div>
-        <div class="card soonbox"><b>Profiles <span class="tag t-later">later</span></b><div class="hint" style="margin-top:4px">Whole setups ("Ableton", "Logic", "Page turner") to switch between, export and share.</div></div>
+        <div class="card soonbox coming" id="profilesCard" style="grid-column:1 / -1"><b>Profiles <span class="tag t-later ctag">G</span></b><div class="hint" style="margin:4px 0 8px">Whole setups to switch between: lines, layers, start lines, set list, favourites and the start layer. Calibrations, network and routing stay (they belong to the box).</div>
+          <table class="tg"><tr><th></th><th>Profile</th><th>Layers</th><th>Set list</th><th></th></tr>
+            <tr><td>● </td><td><b>1 Ableton</b> <span class="hint">playing</span></td><td>4</td><td>12 steps</td><td><button disabled>Rename</button> <button disabled>Copy to…</button> <button disabled>Export</button></td></tr>
+            <tr><td></td><td>2 Logic</td><td>2</td><td>—</td><td><button disabled>Switch to</button> <button disabled>Rename</button> <button disabled>Copy to…</button></td></tr>
+            <tr><td></td><td>3 Page turner</td><td>1</td><td>—</td><td><button disabled>Switch to</button> <button disabled>Rename</button></td></tr>
+            <tr><td></td><td class="hint">4 empty</td><td></td><td></td><td><button disabled>New</button> <button disabled>Import…</button></td></tr></table>
+          <div class="hint" style="margin-top:6px">Switching: here, Menu › Profile on the box, a line with the action "profile", a set list step, or remote control (program 8 and up).</div></div>
       </div>
       <h3 style="margin-top:16px">Log</h3>
       <div id="log"></div>
@@ -288,7 +336,7 @@ const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag)
 let midi = null, inPort = null, outPort = null, dev = 0;
 let params = [];            // from DESCRIBE: {pos,id,type,flags,count,min,max,def,name,help,labels,idx}
 let values = {};            // id -> [value per index]
-const PAGE_VERSION = "0.9.47", PAGE_NUM = 947;   // 0.9.45b: shown in the header; PAGE_NUM = the newest firmware this page knows
+const PAGE_VERSION = "0.9.47b", PAGE_NUM = 947;   // 0.9.45b: shown in the header; PAGE_NUM = the newest firmware this page knows
 let seq = 0, pending = null, queue = [];
 let dumpParts = null, dumpResolve = null;
 let unsaved = false;
@@ -465,8 +513,9 @@ function control(p, i, onchange) {
 const DEFAULT_LABEL = ["PEDAL 1","PEDAL 2","PEDAL 3","PEDAL 4","P1 TIP","P1 RING","P2 TIP","P2 RING","P3 TIP","P3 RING","P4 TIP","P4 RING","SW1 TIP","SW1 RING"];
 const TYPE_NAME = ["nothing plugged in", "settling…", "switch pedal", "expression pedal"];
 // sections as in the demo (web/demo); greyed ones come with a later firmware
-const NAV = [["live", "Pedals now", ""], ["inputs", "Inputs & lines", ""], ["layers", "Layers", "0.9"], ["curves", "Curves", "0.9"], ["gens", "Generators", "0.9"], ["sysex", "SysEx messages", "later"],
-             ["midi", "MIDI, ports & routing", ""], ["settings", "Settings & network", ""], ["backup", "Backup & updates", ""]];   // 0.9.32: Roel's order
+const NAV = [["live", "Pedals now", ""], ["inputs", "Inputs & lines", ""], ["layers", "Layers & toggle groups", "0.9"], ["selectors", "Selectors", "C2"], ["setlist", "Set list & favourites", "E · F"],
+             ["curves", "Curves", "0.9"], ["gens", "Generators", "0.9"], ["sysex", "SysEx messages", "later"],
+             ["midi", "MIDI, ports & routing", ""], ["settings", "Settings & network", ""], ["backup", "Profiles & backup", ""]];   // 0.9.48: + Selectors, Set list (greyed: coming)   // 0.9.32: Roel's order
 let section = "live";
 let lineInput = 0;          // input shown in Inputs (0-3 PEDAL n expression, 4-11 PEDAL tip / ring as switch, 12-13 SW 1)
 let liveType = [0, 0, 0, 0], liveSw1 = 0, contactDirty = false;
@@ -491,7 +540,7 @@ function renderNav() {
   $("nav").replaceChildren(...NV.map(([id, label, tag]) => el("button", { class: (id === section ? "sel " : "") + (tag ? "soon" : ""), "data-sec": id, onclick: () => show(id) },
     el("span", {}, label), el("span", { class: "tag " + (tag === "0.9" ? "t-09" : tag ? "t-later" : "") }, tag))),
     el("div", { class: "legend" }, el("div", { style: "font-weight:600; color:var(--ink); margin-bottom:4px" }, "Greyed"),
-      el("div", {}, "Shown so you can see where it's going; they come with "), el("span", { class: "tag t-09" }, "0.9"), " or ", el("span", { class: "tag t-later" }, "later"), "."));
+      el("div", {}, "Shown so you can see where it's going: the tag says which step of the roadmap brings it (B2 switch box, C switch timing, C2 selectors, D layer start lines, E set list, F favourites, G profiles).")));
 }
 const PORT_DEF = ["Sett 1", "Sett 2", "Sett #", "Sett # 2", "Sett 3", "Sett 4", "Sett # 3", "Sett # 4"];   // portname order: u1 u2 n1 n2 u3 u4 n3 n4
 function portLabel(k) {     // port name in use: the setting, or the default, with '#' = the box ID
@@ -572,6 +621,10 @@ function render() {
       el("button", { onclick: () => $("netHelp").classList.add("hidden") }, "Close")),
     helpText("MIDI over Ethernet (RTP-MIDI, also called Apple network MIDI): the box shows up as network sessions, 2 or 4 like the USB ports. Settings:\n- Network: on or off; on needs USB power auto or full\n- Reconnect: the box invites the last computer that was connected again after a restart, so you don't have to click Connect each time\nOn a Mac: Audio MIDI Setup › MIDI Studio › Network, pick the box's session and click Connect. On Windows: rtpMIDI (Tobias Erichsen). The box gets its address by DHCP, or picks one itself (169.254.x.x) when there is no router. Session names: MIDI › Port names; what goes where: MIDI › Routing."));
   $("btnNetHelp").onclick = () => oneHelp("netHelp");
+  // 0.9.48 layout preview: what comes, greyed
+  const cs = (...o) => { const c = el("select", {}, ...o.map(t => el("option", {}, t))); return c; };
+  if (fwNum >= 945) disp.push(el("div", { class: "coming cfield" }, el("span", {}, "Switch LEDs when on ", el("span", { class: "tag t-later ctag", title: "An idea (Roel 2026-12-28), not in the roadmap yet" }, "idea")), (() => { const c = cs("fully lit", "as bright as the value sent"); c.disabled = true; return c; })()));
+  box.push(comingField("C", "Switches react on the first contact (faster)", cs("on")), comingField("C", "Very long press after (ms)", cs("1500")));
   $("setDisplay").replaceChildren(...disp); $("setBox").replaceChildren(...box); $("setNet").replaceChildren(...net);
   $("other").replaceChildren(...oth); $("otherBox").classList.toggle("hidden", !oth.length);
   // live
@@ -809,7 +862,7 @@ function helpText(t) {
 // "What does each action do?" panel: [action, what it does, per kind of event, example]
 const AC_DOC = {
   cc: ["Sends a Control Change: CC number and value, on the line's channel.",
-       "What it sends per event:\n- one-time event (press, tap release, toe down …): a\n- held: on / off: a when the switch goes down, b when it comes up\n- continuous: follows the pedal from a (heel) to b (toe) through the line's curve; b smaller than a reverses it\nFollow DAW (continuous CC lines, tick at the end of the line): when the DAW changes the parameter (automation, a mouse edit, a clip), the same CC coming back to the box becomes the value last sent, nothing is sent back. The pedal then doesn't jump when you move it: it picks the value up or scales from it, as set in Layers › Pedals after a layer change (off = it jumps). Values that come in while you move the pedal are ignored, so automation can't fight your foot. In Ableton Live switch on Remote for Sett's input and output (Settings › Link, Tempo & MIDI): Live then sends a mapped parameter's value back.",
+       "What it sends per event:\n- one-time event (press, tap release, toe down …): a\n- held: on / off: a when the switch goes down, b when it comes up\n- continuous: follows the pedal from a (heel) to b (toe) through the line's curve; b smaller than a reverses it\nFollow DAW (continuous CC lines, tick at the end of the line): when the DAW changes the parameter (automation, a mouse edit, a clip), the same CC coming back to the box becomes the value last sent, nothing is sent back. The pedal then doesn't jump when you move it: it picks the value up or scales from it, as set on the pedal's card: \"Pedal and value differ\" (jump = it jumps). Values that come in while you move the pedal are ignored, so automation can't fight your foot. In Ableton Live switch on Remote for Sett's input and output (Settings › Link, Tempo & MIDI): Live then sends a mapped parameter's value back.",
        "Examples:\n- expression to a filter: continuous → CC 74, 0 → 127\n- a momentary effect: held → CC 80, 127 / 0"],
   cctoggle: ["Remembers on / off: each time the event happens it sends the other value (a, b, a, b …).",
        "Good to know:\n- use it on \"press\" for a switch that latches\n- the box's LED and display show the toggle state\n- on \"held\" it flips when the switch goes down\n- unplugging the switch while on sends b\n- not for \"continuous\"\nToggle groups (group 1-8, next to the values): turning one CC toggle on turns the others in the same group off (they send their b), like radio buttons. Pressing the one that is on turns it off as usual. Works across switches, pedals and lines, and across layers (Layers › Toggle groups across layers; per group, on by default). Layers › Always one on (per group): pressing the one that is on keeps it on and sends its a again, so one is always on, like amp channels.\nOn a pedal's \"enters a zone\" it is on while the pedal is in the zone: a on entering, b on leaving. In a group, entering turns the others off, and another one turning on sends b.\nFollow DAW (tick at the end of the line): the same CC on the same channel coming in from the computer (on the ports this line sends to) switches the toggle on or off, with its LED and display, without sending anything. A value equal to a = on, b = off, others: the nearest. For 300 ms after the box sent this CC itself, values coming in are ignored (an echo). The other layers follow too. If it comes on this way, the others in its group go off and send their b. In Ableton Live: turn on Remote for Sett's input and its output (Preferences › Link, Tempo & MIDI), else Live sends nothing back.",
@@ -983,6 +1036,10 @@ function renderPick() {
         return el("button", { class: i === lineInput ? "sel" : "", "data-in": i, onclick: () => { lineInput = i; extraRow = -1; renderInputs(); } }, el("span", {}, l), el("span", { class: "nm" }, n || ""));
       })));
   }
+  groups.push(el("div", { class: "jg coming", title: "Comes with step B2: a TC-Helicon Switch-6 on a PEDAL jack gives 6 switches (up to 2 boxes)" }, el("div", { class: "h" }, el("b", {}, "SWITCH BOX 1"), ctag("B2")),
+    ...[1, 2, 3, 4, 5, 6].map(k => el("button", { disabled: "" }, el("span", {}, `switch ${k}`)))));
+  groups.push(el("div", { class: "jg coming", title: "Comes with step D: lines that run when the layer starts" }, el("div", { class: "h" }, el("b", {}, "LAYER"), ctag("D")),
+    el("button", { disabled: "" }, el("span", {}, "start lines"))));
   $("jackPick").replaceChildren(...groups);
 }
 let fwNum = 0;
@@ -1020,6 +1077,7 @@ function renderInfo() {
     if (pi) rows.push([el("span", {}, "Pedal reads backwards"), el("span", {}, narrow(control(pi, j)))]);
     let pic = null;
     if (ps) rows.push([el("span", {}, "Smoothing"), el("span", {}, narrow(control(ps, j)))]);
+    rows.push([el("span", { class: "coming" }, "Type ", ctag("B2")), el("span", { class: "coming" }, (() => { const c = el("select", { class: "narrow" }, el("option", {}, "auto"), el("option", {}, "switch box (6 switches)")); c.disabled = true; return c; })())]);
     if (pr) {
       const hv = ph && values[0x010A] ? values[0x010A][j] || 0 : 0, rv = values[0x0109] ? values[0x0109][j] || 0 : 0;
       const rsel = el("select", { id: "selResp", "aria-label": "Pedal response" }, ...pr.labels.map((l, k) => k === 4 && !hv ? null : el("option", { value: k }, k === 4 ? "from halfway point" : l)).filter(Boolean));
@@ -1045,6 +1103,14 @@ function renderInfo() {
       right.push([el("span", {}, "Dead zone heel"), el("span", {}, dz(pdh, "Dead zone at the heel"))]);
       right.push([el("span", {}, "Dead zone toe"), el("span", {}, dz(pdt, "Dead zone at the toe"))]);
     }
+    const ppu = P(0x0405);                         // 0.9.48 (Roel): pick-up / scaling moved here from Layers (it is about the pedals; also Follow DAW)
+    if (ppu) {
+      const pu = control(ppu, 0); pu.id = "selPickup"; pu.classList.add("narrow"); pu.setAttribute("aria-label", "When pedal and value differ (all pedals)");
+      const PU_TXT = { off: "jump", "pick-up": "pick-up", scaling: "value scaling" };
+      for (const o of pu.options) o.textContent = PU_TXT[o.textContent] || o.textContent;
+      right.push([el("span", { class: "lbl2" }, "Pedal and value differ", el("small", {}, "all pedals: after a layer change or a DAW change")), el("span", { class: "row", style: "gap:6px" }, pu,
+        el("button", { class: "helpbtn", id: "btnPickupHelp", style: "padding:2px 8px", title: "What do these mean?", onclick: () => { pickupHelpOpen = !pickupHelpOpen; $("pickupHelp").classList.toggle("hidden", !pickupHelpOpen); } }, "?"))]);
+    }
     const grid = [];
     rows.forEach(([lb, ct], r) => { lb.classList.add("lb"); lb.style.gridRow = ct.style.gridRow = String(r + 1); lb.style.gridColumn = "1"; ct.style.gridColumn = "2"; grid.push(lb, ct); });
     right.forEach(([lb, ct], r) => { lb.classList.add("lb", "c2"); lb.style.gridRow = ct.style.gridRow = String(r + 1); lb.style.gridColumn = "3"; ct.style.gridColumn = "4"; grid.push(lb, ct); });
@@ -1055,6 +1121,10 @@ function renderInfo() {
         el("button", { onclick: () => { pedalHelpOpen = false; $("pedalHelp").classList.add("hidden"); } }, "Close")),
       helpText("These belong to the pedal in this jack, for every line and every layer (curve and range for the music are set per line, below). Settings:\n- Calibration: the pedal's heel and toe; by hand (Menu › PEDAL › Calibrate) or learned while you play; Forget starts again\n- Pedal reads backwards: for a pedal that sends its highest value at the heel\n- Smoothing: for a pedal whose reading wobbles (a worn or cheap pot): off sends every step; light needs about 1.2 % and strong about 2.4 % of the travel before a turn-around is followed\n- Response: how the pedal itself feels: linear, soft heel (fine near the heel), soft toe (fine near the toe), soft ends, or from halfway point\n- Halfway point: put the pedal where it feels halfway, then Set halfway (or the last step of the box's calibration); that spot then sends the middle value. Fixes pedals with a log pot (many read about 70 % at half travel)\n- Dead zones: a part of the travel at the heel and / or the toe that does nothing: the pedal sends its lowest value until it leaves the heel zone and its highest from the toe zone on (0-25 % each). Handy when a pedal never quite reaches its ends, or to have a safe rest position\nAlso on the box: Menu › PEDAL (Calibrate, Response, Backwards, Smoothing). The response works at full resolution, so nothing gets steppy. For a shape of your own per line: section Curves."));
     $("pedalHelp").classList.toggle("hidden", !pedalHelpOpen);
+    if (ppu) card.push(el("div", { class: "helpbox" + (pickupHelpOpen ? "" : " hidden"), id: "pickupHelp", role: "dialog", "aria-label": "What pick-up does", style: "margin:10px 0 0" },
+      el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "When the pedal and the value differ"),
+        el("button", { onclick: () => { pickupHelpOpen = false; $("pickupHelp").classList.add("hidden"); } }, "Close")),
+      helpText("After a layer change, or when the DAW changed a Follow DAW line, a pedal can be somewhere else than where its CC was left. What a continuous CC line does then:\n- off (jump): sends the pedal's position at once; the value jumps\n- pick-up: sends nothing until the pedal reaches the value the box last sent on that CC and channel (or moves fast past it), then follows. While a pedal waits, the box shows the old value with an arrow (▲ move toe-wards, ▼ heel-wards) and a notch in the pedal's bar where it will pick up\n- value scaling: starts from the old value and moves at once, in proportion: from where the pedal is to the toe it goes from the old value to the top of the line's range, to the heel down to the bottom; at the toe or heel both meet and the line follows the pedal again. If the old value is already at the bottom (or top), moving further that way does nothing until you turn back. While a line scales, the box shows the value it sends with ▲ / ▼ for the way(s) that still change it; the value blinks while moving the pedal changes nothing\nSend all states sends everything at once, also pedals that are still waiting or scaling. A CC the box hasn't sent yet just follows the pedal.\nA pedal that doesn't move after the change: with off its new CC goes out at once; with pick-up only a CC the box hasn't sent yet goes out at once; with value scaling nothing goes out until it moves.")));
   } else {
     $("pedalHelp").classList.add("hidden");
     card.push(el("div", { class: "cap" }, "The switch itself · belongs to the jack"));
@@ -1144,10 +1214,12 @@ function renderInputs(force) {
     const evSel = el("select", { class: "ev", "aria-label": "Event" }, el("option", { value: 0 }, EV_LABEL["-"]), ...grouped(sw ? [["Down and up", evo(["held", "onoff", "press", "release"])], ["Short presses", evo(["tap", "dtap"])], ["Long press", evo(["long", "longrel"])]]
       : [["Following the pedal", evo(["cont"])], ["At the ends", evo(["toe", "leavetoe", "heel", "leaveheel"])], ["At a value", evo(["up", "down", "zonein", "zoneout"])], ["Movement", evo(["moveup", "movedown", "stop", "stopup", "stopdown"])]]));
     evSel.value = v[0];
+    if (sw) evSel.append(...comingOpts([["Coming: switch timing (step C)", ["very long press", "very long press release", "repeat while held"]]]));   // 0.9.48 layout preview
     const aco = ns => ns.map(n => ac.indexOf(n)).filter(i => i > 0).map(i => [i, AC_LABEL[ac[i]] || ac[i]]);
     const contEv = evName === "cont", contOk = n => !contEv || AC_CONT.includes(n);   // 0.9.20: "continuous" only offers what works on it
     const acSel = el("select", { class: "ac", "aria-label": "Action" }, ...grouped([["Send MIDI", aco(["cc", "cctoggle", "ccpulse", "cc14", "nrpn", "pitchbend", "note", "noteon", "noteoff", "pc", "realtime", "mmc", "songpos", "songsel", "sysex", "panic"].filter(contOk))], ["Type on the computer", aco(["key"].filter(contOk))], ["Control the box", aco(["clock", "generator", "layer", "sendall"].filter(contOk))],
       ["Other", contEv ? [] : ac.map((n, i) => i).filter(i => i && !AC_ORDER.includes(ac[i])).map(i => [i, AC_LABEL[ac[i]] || ac[i]])]])); acSel.value = v[1] || 1;
+    if (!contEv) acSel.append(...comingOpts([["Coming", ["selector (step C2)", "set toggle on / off (step D)", "favourite (step F)", "profile (step G)"]]]));   // 0.9.48 layout preview
     const num = (val, min = 0, max = 127, aria = "") => el("input", { type: "number", min, max, value: val, "aria-label": aria });
     const isLayer = acName === "layer", isClock = acName === "clock", isRt = acName === "realtime", isGen = acName === "generator";
     const isNoteOn = acName === "noteon", isNoteOff = acName === "noteoff";   // 0.9.24
@@ -1183,7 +1255,7 @@ function renderInputs(force) {
     // 0.9.45: a pedal's continuous CC line follows the same CC coming in (the DAW): it waits / scales from that value
     const pfOn = fwNum >= 945 && evName === "cont" && acName === "cc";
     const pfCb = el("input", { type: "checkbox", "aria-label": "Pedal follows incoming", class: "pfollow" }); pfCb.checked = pfOn && !!(v[8] & 64); pfCb.onchange = () => save(false);
-    const pfLbl = el("label", { class: "hint", style: "white-space:nowrap; display:inline-flex; gap:3px; align-items:center", title: "The same CC coming in (from the DAW, on the ports this line sends to) becomes the value last sent; the pedal then picks it up or scales from it (Layers › Pedals after a layer change), so it doesn't jump" }, pfCb, "Follow DAW");
+    const pfLbl = el("label", { class: "hint", style: "white-space:nowrap; display:inline-flex; gap:3px; align-items:center", title: "The same CC coming in (from the DAW, on the ports this line sends to) becomes the value last sent; the pedal then picks it up or scales from it (the pedal's card: Pedal and value differ), so it doesn't jump" }, pfCb, "Follow DAW");
     const steps = num(v[9] || 8, 2, 32, "Number of steps"); steps.title = "number of steps (2-32)"; steps.style.width = "3.6em";
     // 0.9.23: Out = the routing of "Pedals / switches", or one port only
     const OUT_L = ["u1", "u2", "n1", "n2", "tr", "u3", "u4", "n3", "n4"], outName = { u1: "USB 1", u2: "USB 2", u3: "USB 3", u4: "USB 4", n1: "Net 1", n2: "Net 2", n3: "Net 3", n4: "Net 4", tr: "TRS OUT" };
@@ -1247,6 +1319,7 @@ function renderInputs(force) {
     for (const f of [acSel, cc, a, b, ch, at, hi, cvSel, steps, delay, outSel]) f.onchange = () => save(false);
     const cmo = qs => qs.filter(q => evName !== "cont" || q === 5).map(q => [q, CLOCK_MODE[q]]);
     const cmode = el("select", { class: "ac", "aria-label": "Clock mode" }, ...grouped([["Transport", cmo([0, 2, 1, 3])], ["Tempo", cmo([4, 5])]])); cmode.value = Math.min(v[2], 5); cmode.disabled = empty;
+    if (!contEv) cmode.append(...comingOpts([["Tempo steps (step C)", ["tempo +1", "tempo −1", "half tempo", "double tempo"]]]));
     cmode.onchange = () => { cc.value = cmode.value; save(false); };
     const bpm1 = el("input", { type: "number", min: 30, max: 300, value: (v[3] | ((v[6] || 0) << 7)) || 120, "aria-label": "Tempo (BPM)" }), bpm2 = el("input", { type: "number", min: 30, max: 300, value: (v[4] | ((v[10] ?? 0) << 7)) || 180, "aria-label": "Second tempo (BPM)" });
     bpm1.style.width = bpm2.style.width = "3.6em";
@@ -1257,6 +1330,7 @@ function renderInputs(force) {
     const vals = el("td", { style: "white-space:nowrap" }, ...(isClock ? clockVals : isPc || isAll ? [] : [a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : [])]), ...(tgOn ? [" ", tgSel] : []));
     const users = empty || !CC_ACTIONS.includes(acName) ? [] : ccUsers(v[2], effCh(v), lineInput);
     const tgt = el("select", { class: "ac", "aria-label": "Layer to go to" }, ...grouped([["Layer", [0, 1, 2, 3, 4, 5, 6, 7].map(q => [q, LAYER_TARGET[q]])], ["Move", [8, 9, 10].map(q => [q, LAYER_TARGET[q]])]])); tgt.value = Math.min(v[2], 10); tgt.disabled = empty;
+    tgt.append(...comingOpts([["Set list (step E)", ["next in the set list", "previous in the set list", "first in the set list"]], ["Browse (step E)", ["browse next", "browse previous", "confirm"]]]));
     tgt.onchange = () => { cc.value = tgt.value; save(false); };
     const rmode = el("select", { class: "ac", "aria-label": "Real-time message" }, ...[0, 3, 1, 2].map(q => el("option", { value: q }, RT_MODE[q]))); rmode.value = Math.min(v[2], 3); rmode.disabled = empty;
     rmode.onchange = () => { cc.value = rmode.value; save(false); };
@@ -1317,7 +1391,8 @@ function renderInputs(force) {
       rows.push(el("tr", { class: "detrow", "data-det": k }, el("td", {}), el("td", { colspan: nCols - 1 }, el("span", { class: "row", style: "gap:8px; flex-wrap:wrap" },
         ...(showCh ? [lab("channel"), ch] : []), ...(showOut ? [lab("out"), outSel] : []),
         ...(glides ? [lab("glide"), glSel, ...(gIdx ? [glShape] : [])] : []),
-        ...(hasDelay ? [lab("delay"), delay, lab("ms")] : [])))));
+        ...(hasDelay ? [lab("delay"), delay, lab("ms")] : []),
+        el("span", { class: "coming row", style: "gap:4px" }, lab("only when"), (() => { const c = el("select", {}, el("option", {}, "always")); c.disabled = true; return c; })(), ctag("C2"))))));
     }
   });
   if (rowsShown.length === 0) rows.push(el("tr", {}, el("td", { colspan: nCols, class: "hint" }, "No lines: this input sends nothing. Add one, or start from a template.")));
@@ -1398,7 +1473,7 @@ function renderLayerPick() {
 
 // 0.9.32: help boxes for MIDI / ports / routing and layers (static texts)
 const MIDI_HELP = "The box is a USB MIDI device and (with the network on) a network MIDI device, with the same ports on both.\nMIDI card:\n- Global channel: the channel of every line set to \"global\"\n- Ports: 2 or 4 USB ports and network sessions; the box saves and restarts when you change it\n- MIDI panic: all notes off, all sound off and sustain off on every port and channel (also a line action and in Menu › MIDI)\nPorts:\n- USB 1 / network 1 (\"Sett\"): the pedals and this setup page\n- USB 2 / network 2 (\"Sett MIDI\"): a MIDI interface for TRS IN / OUT by default\n- USB 3-4 / network 3-4: free ports, bridged USB ⇄ network by default\nRouting (rows: from, columns: to):\n- Pedals / switches: where the lines send (a line can pick one port itself: Output & timing › out)\n- each port's input: where MIDI coming in goes, e.g. USB 2 → TRS OUT drives a synth\n- Standard routes: back to the defaults\nClock: the box's own MIDI clock or the one it follows (How does the clock work?).\nRemote control: a DAW or controller changes the layer with program change 0-7 or a CC (How does remote control work?).";
-const LAYERS_HELP = "A layer is a full set of lines for all inputs; up to 8 (A-H). The box plays one layer at a time.\nHow they fit together:\n- Layer A has lines for every input\n- B-H are based on another layer (or on nothing): an input you don't change takes the base's lines\n- Own lines: change a line in B and that input gets its own lines in B (a copy of the base's, then your change); Use A's lines again undoes it\n- Share switch state: an input with own lines keeps its own toggle states, unless share is on\n- Name: shown on the box when you switch\nSwitching:\n- a line with the action Layer (A-H, next, previous, back; on \"held\" only while the switch is down)\n- Menu › Layer on the box, or the Layer list at the top of this page\nPedals after a layer change: off (jump), pick-up or value scaling (What do these mean?). Layers in use: how far next / previous go. Curves and generators are the same in every layer.\nInput names: each layer has its own (Inputs & lines › Name, in the layer that is playing); an empty name takes the name of the layer it is based on.\nToggle groups across layers: per group 1-8 (all on by default). On: a CC toggle that turns on also turns off the toggles of its group in the other layers (they send their b). Off: a group only works inside the layer that is playing.\nStart in layer: the layer the box starts in after power-up (A by default), or the last one used.\nRemote control (MIDI, ports & routing): a DAW or another controller can change the layer with a program change or a CC.";
+const LAYERS_HELP = "A layer is a full set of lines for all inputs; up to 8 (A-H). The box plays one layer at a time.\nHow they fit together:\n- Layer A has lines for every input\n- B-H are based on another layer (or on nothing): an input you don't change takes the base's lines\n- Own lines: change a line in B and that input gets its own lines in B (a copy of the base's, then your change); Use A's lines again undoes it\n- Share switch state: an input with own lines keeps its own toggle states, unless share is on\n- Name: shown on the box when you switch\nSwitching:\n- a line with the action Layer (A-H, next, previous, back; on \"held\" only while the switch is down)\n- Menu › Layer on the box, or the Layer list at the top of this page\nPedals after a layer change: jump, pick-up or value scaling, set on the pedal's card in Inputs & lines (Pedal and value differ).\nInput names: each layer has its own (Inputs & lines › Name, in the layer that is playing); an empty name takes the name of the layer it is based on.\nToggle groups: their own card under the layers (across layers, always one on, which lines use them).\nStart in layer: the layer the box starts in after power-up (A by default), or the last one used.\nRemote control (MIDI, ports & routing): a DAW or another controller can change the layer with a program change or a CC.";
 function wireHelp(btn, box, title, text) {
   const b = $(btn), h = $(box); if (!b || !h) return;
   h.replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, title), el("button", { onclick: () => h.classList.add("hidden") }, "Close")), helpText(text));
@@ -1596,7 +1671,14 @@ function renderSysex() {
   const tbl = el("table", { class: "lines sxtable" }, el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", {}, "Name"), el("th", {}, "Bytes (hex; vv = the line's value)"), el("th", {}, "Used by (layer shown)"))), el("tbody", {}, ...rows));
   ui.replaceChildren(tbl, ...(shown < 32 ? [el("button", { id: "sxMore", style: "margin-top:8px", onclick: () => { sxShowAll = true; renderSysex(); } }, "Show all 32")] : []));
 }
+// 0.9.48: a change re-draws the generator; keep the scroll position and the focused field (the page jumped)
 function renderGens() {
+  const y = window.scrollY, f = document.activeElement, lab = f && f.closest && f.closest("#gensUi") ? f.getAttribute("aria-label") : null;
+  renderGens0();
+  if (lab) { const n = document.querySelector(`#gensUi [aria-label="${lab}"]`); if (n) n.focus({ preventScroll: true }); }
+  window.scrollTo(0, y);
+}
+function renderGens0() {
   const ui = $("gensUi"), has = !!P(0x0800);
   $("gensSoon").classList.toggle("hidden", has); if (!has) { ui.replaceChildren(); return; }
   const g = genSel, t = values[0x0800][g], sh = values[0x0801][g];
@@ -1618,7 +1700,7 @@ function renderGens() {
   secs.onchange = () => set(0x0805, Math.max(2, Math.min(6000, Math.round(+secs.value * 100) || 2)));
   const f2 = [
     stack(wave ? "One cycle" : "Every step", sel("Speed", [[0, "free"], [1, "clock"]], sync, v => set(0x0804, v)),
-      ...(sync ? [sel("Note length", [0, 1, 2, 13, 3, 4, 14, 5, 6, 15, 7, 8, 9, 10, 11, 12].filter(k => k < P(0x0806).labels.length).map(k => [k, P(0x0806).labels[k]]), values[0x0806][g], v => set(0x0806, v))] : [secs, el("span", { class: "hint" }, "s")])),
+      ...(sync ? [sel("Note length", [0, 1, 2, 13, 3, 4, 14, 5, 6, 15, 7, 8, 9, 10, 11, 12].filter(k => k < P(0x0806).labels.length).map(k => [k, P(0x0806).labels[k]]), values[0x0806][g], v => set(0x0806, v))] : [secs, el("span", { class: "hint" }, "s")]), ...(sync && fwNum >= 945 ? [el("label", { class: "coming", style: "white-space:nowrap; font-size:12px", title: "Roel 2026-12-28: a clock generator now also runs while the clock stands still" }, el("input", { type: "checkbox", disabled: "" }), " only while the clock runs", el("span", { class: "tag t-later ctag" }, "idea"))] : [])),
     t === 3 && sh === 2 && fwNum >= 947 ? stack("Plays", el("span", { class: "hint", style: "max-width:11em; display:inline-block" }, "runs to the end, then stops")) :   // 0.9.47
     stack("Plays", sel("Plays", t === 1 ? [[0, "endless"], [1, "1 value"], ...Array.from({ length: 15 }, (_, k) => [k + 2, `${k + 2} values`])]   // 0.9.16: random counts values (each one new)
       : [[0, "cycling"], [1, wave ? "once" : "once through"], ...Array.from({ length: 15 }, (_, k) => [k + 2, wave ? `${k + 2} times` : `${k + 2} times through`])], values[0x0807][g], v => set(0x0807, v))),
@@ -1656,7 +1738,7 @@ const GEN_HELP = [
   ["wave", "Wave", "A shape that repeats. Shapes:\n- sine\n- triangle\n- saw up: rises, then jumps down\n- saw down\n- square: half high, half low\n- pulse 25 %: high a quarter of the time\n- pulse 75 %: high three quarters of the time\nSettings:\n- start point: where in the shape it begins (0° = the start as drawn, 180° = half way)\n- resolution: smooth, or the cycle cut into even steps (64 … 2)\n- plays: counts cycles"],
   ["random", "Random", "Each step picks a new value in the range. Nothing is stored, so it never plays the same sequence again. Kinds:\n- random: any value\n- random walk ± n: at most n away from the last value, so it wanders slowly\n- random, no repeat: any value, but never the same one twice in a row (with a small range every step is a change you hear)\nSettings:\n- every step: how often a new value comes\n- plays: how many values before it stops (endless = until stopped)"],
   ["list", "List", "Your own values: up to 32 CC values, program numbers or notes (by what it sends). Orders:\n- next: in order, then from the start\n- back: in reverse order\n- ping-pong: forwards, then backwards (1 5 8 12 8 5 1 …)\n- shuffle: every value once per pass, in a new random order each pass\nPlays counts passes through the list."],
-  ["counter", "Counter", "Counts from the low to the high value of the range by the step (0, 10, 20 …). At the end:\n- wrap: starts at the low value again\n- bounce: turns around and counts back down\n- stop at the end: stays at the high value (and at the low value going back): program up / down that doesn't jump from the last sound to the first. Running (start), it counts up to the end and stops there; start again begins at the low value. Plays doesn't apply\nPlays (wrap, bounce) counts passes: once through = from the low to the high value.\nRecipe, program up / down: G1 = counter, sends program change, range 0-127 step 1, stop at the end; a switch: tap release → step, long press → step back; another line: go to value 10 for a favourite, send again after a synth was switched on."],
+  ["counter", "Counter", "Counts from the low to the high value of the range by the step (0, 10, 20 …). At the end:\n- wrap: starts at the low value again\n- bounce: turns around and counts back down\n- stop at the end: stays at the high value (and at the low value going back): program up / down that doesn't jump from the last sound to the first. Running (start), it counts up to the end and stops there; start again begins at the low value. Plays doesn't apply\nPlays (wrap, bounce) counts passes: once through = from the low to the high value.\nRecipe: program up / down with one switch\n- Generator G1: type counter, sends program change, range 0-127, step 1, at the end: stop at the end\n- The switch, line 1: tap release → generator G1, step (next program)\n- The switch, line 2: long press → generator G1, step back (previous program)\n- Optional, another switch: go to value 10 (jump to a favourite program; counting goes on from there)\n- Optional: send again (sends the current program once more, e.g. after the synth was switched on)"],
   ["drive", "Driving it", "Lines with the action \"Generator\" drive it:\n- time: start, restart, start / stop, restart / stop or runs while held lets it run at its speed (free in seconds, or at the clock tempo)\n- switch: a \"step\" line moves it one step per press (a smooth wave: an eighth of a cycle)\n- pedal: a \"scrub\" line lets the pedal pick the point (heel = start, toe = end of ×1-×8 cycles)\nFreezing it:\n- hold: what it sends freezes, the generator goes on; when hold ends it jumps to where it is now\n- pause while held: the generator stands still while the switch is down, then continues from the same point"]];
 let genHelpOpen = false;
 function genHelp() {               // 0.9.17: the same style as "When does each event happen?"
@@ -1713,55 +1795,72 @@ function renderLayers() {
     tr.push(el("tr", { "data-in": i }, ...cells));
   }
   const free = values[0x0606] ? values[0x0606][0] : null;
-  const pick = [];
-  const ppu = P(0x0405);                           // 0.9.25 pick-up
-  if (ppu) {
-    const pu = control(ppu, 0); pu.id = "selPickup"; pu.setAttribute("aria-label", "Pedals after a layer change");
-    const PU_TXT = { off: "off (jump)", "pick-up": "pick-up", scaling: "value scaling" };   // 0.9.26
-    for (const o of pu.options) o.textContent = PU_TXT[o.textContent] || o.textContent;
-    pick.push(el("div", { class: "row", style: "gap:10px; margin:4px 0 12px; flex-wrap:wrap" }, el("span", {}, "Pedals after a layer change (all layers)"), pu,
-      el("button", { class: "helpbtn", id: "btnPickupHelp", onclick: () => { pickupHelpOpen = !pickupHelpOpen; $("pickupHelp").classList.toggle("hidden", !pickupHelpOpen); } }, "What do these mean?")));
-    pick.push(el("div", { class: "helpbox" + (pickupHelpOpen ? "" : " hidden"), id: "pickupHelp", role: "dialog", "aria-label": "What pick-up does", style: "margin:0 0 12px" },
-      el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "Pedals after a layer change"),
-        el("button", { onclick: () => { pickupHelpOpen = false; $("pickupHelp").classList.add("hidden"); } }, "Close")),
-      helpText("After a layer change a pedal can be somewhere else than where its CC was left. What a continuous CC line does then:\n- off (jump): sends the pedal's position at once; the value jumps\n- pick-up: sends nothing until the pedal reaches the value the box last sent on that CC and channel (or moves fast past it), then follows. While a pedal waits, the box shows the old value with an arrow (▲ move toe-wards, ▼ heel-wards) and a notch in the pedal's bar where it will pick up\n- value scaling: starts from the old value and moves at once, in proportion: from where the pedal is to the toe it goes from the old value to the top of the line's range, to the heel down to the bottom; at the toe or heel both meet and the line follows the pedal again. If the old value is already at the bottom (or top), moving further that way does nothing until you turn back. While a line scales, the box shows the value it sends with ▲ / ▼ for the way(s) that still change it; the value blinks while moving the pedal changes nothing\nSend all states sends everything at once, also pedals that are still waiting or scaling. A CC the box hasn't sent yet just follows the pedal.\nA pedal that doesn't move after the change: with off its new CC goes out at once; with pick-up only a CC the box hasn't sent yet goes out at once; with value scaling nothing goes out until it moves.")));
-  }
+  // 0.9.48 (Roel, mockup 2026-12-28): cards Layers (inputs table folds away), For all layers, Toggle groups
+  card.append(comingRow("D", "Start lines", el("span", { class: "row", style: "gap:8px" }, el("span", { class: "hint" }, "none"), el("button", {}, "Edit"), el("button", {}, "▶ Run"),
+    el("label", {}, el("input", { type: "checkbox" }), " also when coming back"), el("label", {}, el("input", { type: "checkbox" }), " skip what is already so")),
+    "lines that run when this layer starts: program changes, set toggles, tempo, selector positions …"));
+  const tbl = el("details", { id: "layerInputs", class: "fold" }, el("summary", {}, `Inputs in layer ${LAYER_TARGET[cur]}: where their lines come from`),
+    el("div", { style: "overflow-x:auto; margin-top:8px" }, el("table", { id: "layerTable" }, ...tr)),
+    el("p", { class: "hint", style: "margin:6px 0 0" }, "An input that takes its lines from the base also shares its toggle state, so a looper that's on stays on when the layer changes; with own lines it has its own state, unless \"share\" is on. ",
+      "The .sett backup keeps every layer; the text backup line only the layer that is active."));
+  tbl.open = layerTableOpen; tbl.ontoggle = () => { layerTableOpen = tbl.open; };
+  const cLayers = el("div", { class: "card lcard" }, el("h3", {}, "Layers"), el("div", { class: "row", id: "layerPills" }, ...pills), card, tbl);
+  // for all layers
+  const all = [];
   const psl = P(0x0608);                           // 0.9.41 start layer
   if (psl) {
     const sl = el("select", { id: "selStartLayer", "aria-label": "Start in layer at power-up" },
       ...LAYER_TARGET.slice(0, 8).map((t, k) => k < n || k === values[0x0608][0] ? el("option", { value: k }, `${t}${values[0x0603] && values[0x0603][k] ? " " + values[0x0603][k] : ""}${k >= n ? " (not in use: A)" : ""}`) : null).filter(Boolean),
       el("option", { value: 8 }, "the last one used"));
     sl.value = values[0x0608][0]; sl.onchange = async () => { sl.value = await setValue(psl, 0, +sl.value); };
-    pick.push(el("div", { class: "row", style: "gap:10px; margin:4px 0 12px; flex-wrap:wrap; align-items:center" }, el("span", {}, "Start in layer at power-up"), sl,
-      el("span", { class: "hint" }, "where the box starts after power-up. \"The last one used\" is saved a few seconds after a layer change (not for a held layer); switching off right after a change can start in the one before.")));
+    all.push(field("Start in layer at power-up", sl), el("div", { class: "hint", style: "margin:-6px 0 6px" }, "\"The last one used\" is saved a few seconds after a layer change (not for a held layer); switching off right after a change can start in the one before."));
   }
-  const ptg = P(0x0607);                           // 0.9.36 toggle groups across layers
-  if (ptg) {
-    const m = values[0x0607] ? values[0x0607][0] : 255;
-    const boxes = [1, 2, 3, 4, 5, 6, 7, 8].map(g => {
-      const cb = el("input", { type: "checkbox", "data-tg": g, "aria-label": `Group ${g} across layers` }); cb.checked = !!((m >> (g - 1)) & 1);
-      cb.onchange = async () => { let v = 0; for (const c of document.querySelectorAll("#tgAcross input")) if (c.checked) v |= 1 << (c.dataset.tg - 1); await setValue(ptg, 0, v); };
-      return el("label", { style: "display:inline-flex; gap:4px; align-items:center" }, cb, `${g}`);
-    });
-    pick.push(el("div", { class: "row", id: "tgAcross", style: "gap:10px; margin:0 0 12px; flex-wrap:wrap; align-items:center" }, el("span", {}, "Toggle groups across layers"), ...boxes,
-      el("span", { class: "hint" }, "ticked: a CC toggle turning on also turns off its group's toggles in the other layers")));
+  all.push(field("Layers in use (next / previous go through these)", el("span", { class: "hint" }, `${n} · own lines left for B-H: ${free ?? "?"}`)));
+  all.push(comingField("D", "Wait after power-up before start lines", el("select", {}, el("option", {}, "0 s"))));
+  all.push(comingField("E", "Browse (choose first, load after): loads after", el("select", {}, el("option", {}, "0.8 s"))));
+  all.push(el("div", { class: "hint" }, "Pedals after a layer change (jump / pick-up / value scaling): now in Inputs & lines, on the pedal's card."));
+  const cAll = el("div", { class: "card lcard" }, el("h3", {}, "For all layers"), ...all);
+  const cTg = toggleGroupsCard();
+  ui.replaceChildren(el("div", { style: "display:flex; flex-direction:column; gap:14px" }, cLayers, cAll, ...(cTg ? [cTg] : [])));
+}
+let layerTableOpen = false, tgShowAll = false, tgHelpOpen = false;
+// 0.9.48: toggle groups card: per group the lines that use it (this layer), across layers, always one on
+function toggleGroupsCard() {
+  const ptg = P(0x0607), pal = P(0x0609);
+  if (!P(0x0400) || fwNum < 934) return null;
+  const users = Array.from({ length: 9 }, () => []);
+  const L = values[0x0400] || [], { ev, ac } = lineLabels();
+  for (let i = 0; i < 14; i++) for (let k = 0; k < 8; k++) { const v = L[i * 8 + k]; if (!v || !v[0]) continue;
+    const g = (v[8] || 0) & 15; if (ac[v[1]] === "cctoggle" && ev[v[0]] !== "cont" && g >= 1 && g <= 8) users[g].push([i, k, v]); }
+  const mA = ptg && values[0x0607] ? values[0x0607][0] : 255, mO = pal && values[0x0609] ? values[0x0609][0] : 0;
+  const setMask = async (p, cls) => { let v = 0; for (const c of document.querySelectorAll(`#tgTable input.${cls}`)) if (c.checked) v |= 1 << (c.dataset.tg - 1); await setValue(p, 0, v); };
+  const rows = [el("tr", {}, el("th", {}, "Group"), el("th", {}, `Used by (layer ${LAYER_TARGET[values[0x0600][0]]})`), ...(ptg ? [el("th", { style: "text-align:center" }, "Across layers")] : []), ...(pal ? [el("th", { style: "text-align:center" }, "Always one on")] : []))];
+  let hidden = 0;
+  for (let g = 1; g <= 8; g++) {
+    if (!users[g].length && !tgShowAll) { hidden++; continue; }
+    const chips = users[g].length ? users[g].map(([i, k, v]) => el("a", { href: "#", class: "chip", onclick: e => { e.preventDefault(); lineInput = i; extraRow = -1; renderInputs(); show("inputs"); } },
+      `${nameOf(i) || inputTitle(i)}: CC ${v[2]}`)) : [el("span", { class: "hint" }, "—")];
+    const cb = (p, m, cls, lab) => { const c = el("input", { type: "checkbox", class: cls, "data-tg": g, "aria-label": `Group ${g}: ${lab}` }); c.checked = !!((m >> (g - 1)) & 1); c.onchange = () => setMask(p, cls); return el("td", { style: "text-align:center" }, c); };
+    rows.push(el("tr", { "data-tg": g }, el("td", {}, el("b", {}, String(g))), el("td", { class: "chips" }, ...chips),
+      ...(ptg ? [cb(ptg, mA, "tgA", "across layers")] : []), ...(pal ? [cb(pal, mO, "tgO", "always one on")] : [])));
   }
-  const pal = P(0x0609);                           // 0.9.44 always one on
-  if (pal) {
-    const m = values[0x0609] ? values[0x0609][0] : 0;
-    const boxes = [1, 2, 3, 4, 5, 6, 7, 8].map(g => {
-      const cb = el("input", { type: "checkbox", "data-tg": g, "aria-label": `Group ${g}: always one on` }); cb.checked = !!((m >> (g - 1)) & 1);
-      cb.onchange = async () => { let v = 0; for (const c of document.querySelectorAll("#tgAlways input")) if (c.checked) v |= 1 << (c.dataset.tg - 1); await setValue(pal, 0, v); };
-      return el("label", { style: "display:inline-flex; gap:4px; align-items:center" }, cb, `${g}`);
-    });
-    pick.push(el("div", { class: "row", id: "tgAlways", style: "gap:10px; margin:0 0 12px; flex-wrap:wrap; align-items:center" }, el("span", {}, "Always one on"), ...boxes,
-      el("span", { class: "hint" }, "ticked: pressing the toggle that is on doesn't turn it off (it sends its a again), like amp channels; until the first press none is on")));
-  }
-  ui.replaceChildren(el("div", { class: "row", id: "layerPills" }, ...pills), card, ...pick,
-    el("div", { style: "overflow-x:auto" }, el("table", { id: "layerTable" }, ...tr)),
-    el("p", { class: "hint" }, `Layers in use: ${n} (next / previous go through these). Own lines left for layers B-H: ${free ?? "?"}. `,
-      "An input that takes its lines from the base also shares its toggle state, so a looper that's on stays on when the layer changes; with own lines it has its own state, unless \"share\" is on. ",
-      "The .sett backup keeps every layer; the text backup line only the layer that is active."));
+  if (hidden) rows.push(el("tr", { class: "off" }, el("td", { colspan: 4, class: "hint" }, hidden === 8 ? "No CC toggle line is in a group yet (the group list next to a CC toggle's values). " : `${hidden} group${hidden > 1 ? "s" : ""} not used. `,
+    el("button", { id: "btnTgAll", onclick: () => { tgShowAll = true; renderLayers(); } }, "Show all groups"))));
+  else if (tgShowAll) rows.push(el("tr", {}, el("td", { colspan: 4 }, el("button", { onclick: () => { tgShowAll = false; renderLayers(); } }, "Only the groups in use"))));
+  const help = el("div", { class: "helpbox" + (tgHelpOpen ? "" : " hidden"), id: "tgHelp", style: "margin:8px 0 0" },
+    el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "Toggle groups"), el("button", { onclick: () => { tgHelpOpen = false; renderLayers(); } }, "Close")),
+    helpText("Put CC toggle lines in a group with the group list next to their values (Inputs & lines). Turning one on turns the others of the group off (they send their b), like the channel buttons of an amp.\n- Across layers: a toggle turning on also turns off its group's toggles in the other layers. Off: the group only works inside the layer that is playing\n- Always one on: pressing the toggle that is on keeps it on (it sends its a again); until the first press none is on\nUsed by shows the lines of the layer that is playing; click one to open it."));
+  return el("div", { class: "card lcard", id: "tgCard" }, el("div", { class: "row", style: "justify-content:space-between; align-items:center" }, el("h3", { style: "margin:0" }, "Toggle groups"),
+      el("button", { class: "helpbtn", id: "btnTgHelp", onclick: () => { tgHelpOpen = !tgHelpOpen; renderLayers(); } }, "How do toggle groups work?")),
+    el("div", { class: "hint", style: "margin:4px 0 8px" }, "Turning one toggle of a group on turns the others off."), el("div", { style: "overflow-x:auto" }, el("table", { id: "tgTable", class: "tg" }, ...rows)), help);
+}
+// 0.9.48 (Roel): the steps still to come (roadmap B2-G) shown greyed where they will be, so the page layout can be reviewed in one go
+function ctag(step) { return el("span", { class: "tag t-later ctag", title: `Comes with step ${step} of the roadmap` }, step); }
+function comingField(step, label, ctl) { ctl.disabled = true; return el("div", { class: "field coming" }, el("span", {}, label, " ", ctag(step)), ctl); }
+function comingRow(step, label, ctl, hint) { for (const c of ctl.querySelectorAll ? ctl.querySelectorAll("input,select,button") : []) c.disabled = true;
+  return el("div", { class: "coming", style: "margin-top:10px" }, el("div", { class: "row", style: "gap:8px; align-items:center" }, el("b", { style: "font-size:13px" }, label), ctag(step), ctl), ...(hint ? [el("div", { class: "hint" }, hint)] : [])); }
+function comingOpts(groups) {                     // disabled options for a list: [[group label, [text …]], …]
+  return groups.map(([l, o]) => { const g = document.createElement("optgroup"); g.label = l; g.append(...o.map(t => { const x = el("option", { disabled: "" }, t); x.disabled = true; return x; })); return g; });
 }
 // live values (NOTIFY)
 let lastLive = [], lastSent = "";
