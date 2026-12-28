@@ -28,6 +28,9 @@
   nav .legend { margin-top:14px; padding:12px; border:1px dashed var(--field); border-radius:8px; font-size:12px; color:var(--mute); line-height:1.5; }
   .tag { font-size:11px; font-weight:600; } .t-now { color:var(--ok); } .t-09 { color:var(--warn); } .t-later { color:var(--later); }
   main { flex:999 1 560px; min-width:0; display:flex; flex-direction:column; gap:16px; }
+  main.locked > section:not([data-sec=live]) { pointer-events:none; opacity:.55; }   /* 0.9.44 lock */
+  #lockBar { display:flex; gap:12px; align-items:center; justify-content:space-between; background:#fef3c7; border:1px solid #f59e0b; border-radius:8px; padding:10px 14px; }
+  .btnTest { font-weight:600; }
   section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 20px; min-width:0; }
   section h2 { margin:0 0 4px; font-size:18px; }
   section > p.lead { margin:0 0 12px; color:var(--mute); font-size:14px; }
@@ -145,6 +148,7 @@
 <div class="wrap hidden" id="app">
   <nav aria-label="Sections" id="nav"></nav>
   <main>
+    <div id="lockBar" class="hidden" role="status"><span>🔒 <b>Settings are locked.</b> Playing works as usual; settings can't be changed here or in the box menu. On the box: hold BACK + ENTER for 2 s to unlock.</span><button id="btnUnlock">Unlock</button></div>
     <section data-sec="live">
       <h2>Pedals now</h2>
       <p class="lead">The box's inputs live. Move a pedal or press a switch: its card lights up. Click a card to open that input.</p>
@@ -495,14 +499,31 @@ function nPorts() { return values[0x0501] && values[0x0501][0] === 1 ? 4 : 2; } 
 // destination / source present with the ports the box runs with (u3 u4 n3 n4 only with 4 ports)
 const PORT34 = new Set(["u3", "u4", "n3", "n4", "usb3", "usb4", "net3", "net4"]);
 const portShown = name => nPorts() === 4 || !PORT34.has(name);
+// 0.9.44 test button: the box runs the line once (held lines: down while the button is held)
+function testButton(inp, k, held) {
+  const idx = inp * 8 + k, p = P(0x0407);
+  const go = down => send(C.SET, [...b14(p.id), 0, ...b14(idx * 2 + (down ? 1 : 0))]).catch(e => log(e.message));
+  const btn = el("button", { class: "btnTest", "data-test": idx, title: held ? "Hold to test: the box sends the press, and the release when you let go" : "The box runs this line once, with its channel, out, glide and delay" }, "▶ Test");
+  let down = false;
+  btn.onpointerdown = e => { e.preventDefault(); down = true; go(true); };
+  const up = () => { if (down) { down = false; go(false); } };
+  btn.onpointerup = up; btn.onpointerleave = up; btn.onkeydown = e => { if ((e.key === " " || e.key === "Enter") && !down) { down = true; go(true); } };
+  btn.onkeyup = e => { if (e.key === " " || e.key === "Enter") up(); };
+  return btn;
+}
+function renderLock() {                          // 0.9.44
+  const on = !!(values[0x0022] && values[0x0022][0]);
+  $("lockBar").classList.toggle("hidden", !on); document.querySelector("main").classList.toggle("locked", on);
+  $("btnUnlock").onclick = async () => { const p = P(0x0022); if (p) { await setValue(p, 0, 0); render(); } };
+}
 function render() {
-  renderNav();
+  renderNav(); renderLock();
   renderLayerPick(); renderLayers(); renderGens(); renderCurves(); renderSysex();
   wireHelp("btnMidiHelp", "midiHelp", "How ports and routing work", MIDI_HELP); wireHelp("btnRcHelp", "rcHelp", "How remote control works", RC_HELP); wireHelp("btnLayersHelp", "layersHelp", "How layers work", LAYERS_HELP);
   renderInputs();
   renderMidi();
   // settings: Display / Box / Network cards; anything else the box describes goes to "More settings"
-  const known = new Set([0x0300, 0x0301, 0x0302, 0x0A00, 0x0A01, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
+  const known = new Set([0x0407, 0x0609, 0x0300, 0x0301, 0x0302, 0x0A00, 0x0A01, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0200, 0x0201, 0x1000, 0x0400, 0x0401, 0x0403, 0x0500, 0x0001, 0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x0606, 0x0700, 0x0701, 0x0702, 0x0703,
     0x0108, 0x0109, 0x010A, 0x010B, 0x010C, 0x010D, 0x0501, 0x0405, 0x0406, 0x0800, 0x0801, 0x0802, 0x0803, 0x0804, 0x0805, 0x0806, 0x0807, 0x0808, 0x0809, 0x080A, 0x080B, 0x080C, 0x080D, 0x080E, 0x0810, 0x0811, 0x0812, 0x0813, 0x0814, 0x0900, 0x0901, 0x0902, 0x0903, 0x0904, 0x0905, 0x0906, 0x0907, 0x0910, 0x0911, 0x0608, 0x0610, 0x0611, 0x0612, 0x0613]);   // 0.9.41: start layer, remote control   // 0.9.31: curves (own section)   // 0.9.16: generators (own section)
   const LABEL = { 0x0021: "Keyboard layout", 0x0003: "USB power", 0x0402: "Long press after (ms)", 0x0404: "Pedal stopped after (ms)", 0x0015: "Layer messages", 0x0016: "Clock messages", 0x0002: "Device number (SysEx)", 0x1100: "Network", 0x1101: "Reconnect to computers" };
   const disp = [], box = [], net = [], oth = [];
@@ -515,12 +536,18 @@ function render() {
         const now = await setValue(p, 0, want); ks.value = now; if (now === want) { setUnsaved(false); waitForRestart(nPorts(), want ? "with the keyboard" : "without the keyboard"); } };
       box.push(field("USB keyboard (Key lines)", ks)); continue;
     }
+    if (p.id === 0x0022) {                        // 0.9.44 lock
+      const lk = el("button", { id: "btnLock", title: "Playing keeps working; settings can't be changed until unlocked" }, "Lock settings…");
+      lk.onclick = async () => { if (!confirm("Lock the settings? Playing works as usual, but nothing can be changed in the box menu or here until it is unlocked (Unlock here, or BACK + ENTER for 2 s on the box).")) return;
+        await setValue(p, 0, 1); render(); };
+      box.push(field("Lock", lk)); continue;
+    }
     const to = p.id >= 0x0010 && p.id < 0x0020 ? disp : (p.id < 0x0010 || p.id === 0x0402 || p.id === 0x0404 || p.id === 0x0021) ? box : p.id >= 0x1100 && p.id < 0x1200 ? net : oth;
     const lab = LABEL[p.id] || cap(p.help);
     if (p.count === 1) to.push(field(lab, control(p, 0)));
     else for (let i = 0; i < p.count; i++) to.push(field(`${lab} ${p.idx[i] || i + 1}`, control(p, i)));
   }
-  const boxRank = f => { const t = f.textContent; return t.startsWith("USB power") ? 0 : t.startsWith("USB keyboard") ? 1 : t.startsWith("Keyboard layout") ? 2 : 3; };   // 0.9.32
+  const boxRank = f => { const t = f.textContent; return t.startsWith("USB power") ? 0 : t.startsWith("USB keyboard") ? 1 : t.startsWith("Keyboard layout") ? 2 : t.startsWith("Lock") ? 4 : 3; };   // 0.9.32
   box.sort((a, b) => boxRank(a) - boxRank(b));
   // 0.9.30: the display settings explained in one help box (long labels made the card messy)
   $("dispHelp").replaceChildren(el("div", { class: "row", style: "justify-content:space-between; margin-bottom:6px" }, el("b", {}, "What the display settings do"),
@@ -776,11 +803,11 @@ const AC_DOC = {
        "What it sends per event:\n- one-time event (press, tap release, toe down …): a\n- held: on / off: a when the switch goes down, b when it comes up\n- continuous: follows the pedal from a (heel) to b (toe) through the line's curve; b smaller than a reverses it",
        "Examples:\n- expression to a filter: continuous → CC 74, 0 → 127\n- a momentary effect: held → CC 80, 127 / 0"],
   cctoggle: ["Remembers on / off: each time the event happens it sends the other value (a, b, a, b …).",
-       "Good to know:\n- use it on \"press\" for a switch that latches\n- the box's LED and display show the toggle state\n- on \"held\" it flips when the switch goes down\n- unplugging the switch while on sends b\n- not for \"continuous\"\nToggle groups (group 1-8, next to the values): turning one CC toggle on turns the others in the same group off (they send their b), like radio buttons. Pressing the one that is on turns it off as usual. Works across switches, pedals and lines, and across layers (Layers › Toggle groups across layers; per group, on by default).\nOn a pedal's \"enters a zone\" it is on while the pedal is in the zone: a on entering, b on leaving. In a group, entering turns the others off, and another one turning on sends b.\nFollows the DAW (tick next to the group): the same CC on the same channel coming in from the computer (on the ports this line sends to) switches the toggle on or off, with its LED and display, without sending anything. A value equal to a = on, b = off, others: the nearest. For 300 ms after the box sent this CC itself, values coming in are ignored (an echo). The other layers follow too. If it comes on this way, the others in its group go off and send their b. In Ableton Live: turn on Remote for Sett's input and its output (Preferences › Link, Tempo & MIDI), else Live sends nothing back.",
+       "Good to know:\n- use it on \"press\" for a switch that latches\n- the box's LED and display show the toggle state\n- on \"held\" it flips when the switch goes down\n- unplugging the switch while on sends b\n- not for \"continuous\"\nToggle groups (group 1-8, next to the values): turning one CC toggle on turns the others in the same group off (they send their b), like radio buttons. Pressing the one that is on turns it off as usual. Works across switches, pedals and lines, and across layers (Layers › Toggle groups across layers; per group, on by default). Layers › Always one on (per group): pressing the one that is on keeps it on and sends its a again, so one is always on, like amp channels.\nOn a pedal's \"enters a zone\" it is on while the pedal is in the zone: a on entering, b on leaving. In a group, entering turns the others off, and another one turning on sends b.\nFollows the DAW (tick next to the group): the same CC on the same channel coming in from the computer (on the ports this line sends to) switches the toggle on or off, with its LED and display, without sending anything. A value equal to a = on, b = off, others: the nearest. For 300 ms after the box sent this CC itself, values coming in are ignored (an echo). The other layers follow too. If it comes on this way, the others in its group go off and send their b. In Ableton Live: turn on Remote for Sett's input and its output (Preferences › Link, Tempo & MIDI), else Live sends nothing back.",
        "Examples:\n- a looper or a bypass on one switch: press → CC toggle 85, 127 / 0\n- three amp channels on three switches: each press → CC toggle (own CC), 127 / 0, group 1: only one channel is on\n- a pedal zone in the same group: enters a zone 40 – 90 → CC toggle 87, 127 / 0, group 1: a fourth channel while the pedal is in the middle"],
   ccpulse: ["Sends a, then b 50 ms later: a short button press for the computer.",
        "For software that reacts to a CC as a button and needs it released again: one event gives a complete press and release. Not for \"continuous\".",
-       "Example:\n- next marker or next scene: tap release → CC pulse 40, 127 then 0"],
+       "Examples:\n- next marker or next scene: tap release → CC pulse 40, 127 then 0\n- a looper (templates \"looper: record / undo\" and \"looper: play / stop\"): tap release → record / overdub, long press → undo; press → play / stop, double tap → clear. Map the CCs in the looper (in Ableton Live: MIDI Map mode, click the Looper's button, press the switch). With a double tap on the switch, \"press\" still fires at once, so a double tap for clear also toggles play / stop first"],
   cc14: ["Sends a Control Change at 14 bits: CC n (0-31) for the coarse part and CC n+32 for the fine part, on the line's channel.",
        "For software that reads 14-bit CCs: much finer than 128 steps. The values go out as 14-bit numbers (0-16383), but the pedal itself is measured at about 10-11 bits and filtered, so expect roughly 1000-1500 real steps over the travel, not 16384. Values a and b are 0-127 as for a CC (127 = the top, 16383). What it sends per event:\n- one-time event: a\n- held: on / off: a when the switch goes down, b when it comes up\n- continuous: follows the pedal from a (heel) to b (toe) in fine steps, through the line's curve",
        "Example:\n- a smooth filter sweep: continuous → CC 14-bit 1, 0 → 127 (CC 1 + CC 33)"],
@@ -833,9 +860,9 @@ const AC_DOC = {
        "For hardware sequencers and drum machines that store songs; most DAWs ignore it. Not for \"continuous\".",
        "Example:\n- next song in a set: press → Song select 2"],
   generator: ["Controls one of the four generators (section Generators). The generator itself decides what it sends.",
-       "On a switch (one-time events), running it:\n- start: runs on from where it is\n- restart: from the start point and run (also when it runs)\n- start / stop: each time the other one\n- restart / stop: stopped → from the start point and run; running → stop\n- stop\nStepping:\n- step / step back: one step\n- reset to start: back to the start point\n- reverse: runs or steps the other way\nFreezing:\n- hold (sample & hold): each time on / off; what it sends freezes, the generator goes on and jumps on when hold ends\nOn \"held: on / off\" (and every choice above, on the press):\n- runs while held\n- pause while held: the generator stands still, then continues from the same point\n- hold while held\nOn a pedal (continuous):\n- scrub: the pedal picks the point on the wave, in the list or in the range; ×1-×8: how many cycles one heel-to-toe sweep runs through",
+       "On a switch (one-time events), running it:\n- start: runs on from where it is\n- restart: from the start point and run (also when it runs)\n- start / stop: each time the other one\n- restart / stop: stopped → from the start point and run; running → stop\n- stop\nStepping:\n- step / step back: one step\n- reset to start: back to the start point\n- reverse: runs or steps the other way\n- go to value: jumps to a value (counter: the nearest step; list: position n) and sends it; stepping goes on from there\n- send again: sends the value it stands on once more, without a step (e.g. after a synth was switched on)\nFreezing:\n- hold (sample & hold): each time on / off; what it sends freezes, the generator goes on and jumps on when hold ends\nOn \"held: on / off\" (and every choice above, on the press):\n- runs while held\n- pause while held: the generator stands still, then continues from the same point\n- hold while held\nOn a pedal (continuous):\n- scrub: the pedal picks the point on the wave, in the list or in the range; ×1-×8: how many cycles one heel-to-toe sweep runs through",
        "Examples:\n- SW1 tip: tap release → G1 start / stop; long press → G1 reset\n- P1: continuous → G2 scrub ×2"] };
-const GEN_MODE = ["start", "stop", "start / stop", "runs while held", "step", "step back", "reset to start", "reverse", "hold (sample & hold)", "scrub", "pause while held", "restart / stop", "restart"];
+const GEN_MODE = ["start", "stop", "start / stop", "runs while held", "step", "step back", "reset to start", "reverse", "hold (sample & hold)", "scrub", "pause while held", "restart / stop", "restart", "go to value", "send again"];   // 0.9.44: go to value, send again
 const GEN_HELD_ONLY = [3, 10];   // offered on "held: on / off" only (hold shows as "hold while held" there)
 const CLOCK_MODE = ["start", "stop", "start / stop", "continue", "tap tempo", "set tempo"];
 const RT_MODE = ["start", "stop", "continue", "start / stop"];
@@ -876,7 +903,7 @@ const keyLabel = (code, mods) => [...KEY_MODS.filter((_, b) => (mods >> b) & 1),
 const LAYER_TARGET = ["A", "B", "C", "D", "E", "F", "G", "H", "next", "previous", "back"];
 const SW_EVENTS = ["held", "onoff", "press", "release", "tap", "dtap", "long", "longrel"],
   PEDAL_EVENTS = ["cont", "toe", "leavetoe", "heel", "leaveheel", "up", "down", "zonein", "zoneout", "moveup", "movedown", "stop", "stopup", "stopdown"];
-const TPL_LABEL = { standard: "standard", "heel off": "heel off", "toe switch": "toe switch", crossfade: "crossfade", "tap/long": "tap / long press", "press/rel": "press / release", toggle: "toggle", clear: "clear all" };
+const TPL_LABEL = { standard: "standard", "heel off": "heel off", "toe switch": "toe switch", crossfade: "crossfade", "tap/long": "tap / long press", "press/rel": "press / release", toggle: "toggle", "looper rec/undo": "looper: record / undo", "looper play/stop": "looper: play / stop", clear: "clear all" };
 function lineLabels() {
   const p = P(0x0400); if (!p) return { ev: [], ac: [], cv: [] };
   const i = p.labels.indexOf("|"), j = p.labels.indexOf("|", i + 1);
@@ -1078,7 +1105,7 @@ function renderInputs(force) {
   if (!pl) { $("lines").replaceChildren(); $("btnAddLine").classList.add("hidden"); $("lineHint").textContent = "This firmware has no events and actions yet (0.8 or newer)."; return; }
   const sw = lineInput >= 4;
   // templates as buttons
-  const tplOk = sw ? ["standard", "toggle", "tap/long", "press/rel", "clear"] : ["standard", "heel off", "toe switch", "crossfade", "clear"];
+  const tplOk = sw ? ["standard", "toggle", "tap/long", "press/rel", ...(fwNum >= 944 ? ["looper rec/undo", "looper play/stop"] : []), "clear"] : ["standard", "heel off", "toe switch", "crossfade", "clear"];
   $("tpls").replaceChildren(...pt.labels.map((l, k) => tplOk.includes(l) ? el("button", { "data-tpl": l, onclick: async () => {
     if (l === "clear" && !confirm(`Remove every line of ${inputTitle(lineInput)}?`)) return;
     const inp = lineInput, prev = values[0x0400].slice(inp * 8, inp * 8 + 8).map(x => x && x.slice());
@@ -1234,14 +1261,16 @@ function renderInputs(force) {
     if (isSx) vals.replaceChildren(...(sxHasV ? [el("span", { class: "hint" }, "vv "), a, ...(two ? [" ", el("span", { class: "hint" }, sep), " ", b] : [])] : [el("span", { class: "hint", title: "This message has no vv: it is sent as it is" }, sxText(v[2]) ? "as it is" : "empty message: SysEx messages section")]));
     const gsel = el("select", { class: "ac", "aria-label": "Generator" }, ...["G1", "G2", "G3", "G4"].map((t, q) => el("option", { value: q }, t))); gsel.value = Math.min(v[2], 3); gsel.disabled = empty;
     gsel.onchange = () => { cc.value = gsel.value; save(false); };
-    const gmo = qs => qs.map(q => [q, GEN_MODE[q]]), RUN = [0, 12, 2, 11, 1], STEP = [4, 5, 6, 7];
+    const gmo = qs => qs.map(q => [q, GEN_MODE[q]]), RUN = [0, 12, 2, 11, 1], STEP = fwNum >= 944 ? [4, 5, 6, 13, 14, 7] : [4, 5, 6, 7];
     const gmode = el("select", { class: "ac", "aria-label": "What the generator does" }, ...grouped(evName === "cont" ? [["Pedal", gmo([9])]]
       : heldEv ? [["While held", [[3, GEN_MODE[3]], [10, GEN_MODE[10]], [8, "hold while held"]]], [sw ? "When pressed" : "When it starts", gmo([...RUN, ...STEP])]]
-      : [["Run", gmo(RUN)], ["Step", gmo(STEP)], ["Freeze", gmo([8])], ["", v[3] === 3 || v[3] === 10 ? gmo([v[3]]) : []]])); gmode.value = Math.min(v[3], 12); gmode.disabled = empty;
-    gmode.onchange = () => { a.value = gmode.value; if (+gmode.value === 9 && !(+b.value >= 1 && +b.value <= 8)) b.value = 1; save(false); };
+      : [["Run", gmo(RUN)], ["Step", gmo(STEP)], ["Freeze", gmo([8])], ["", v[3] === 3 || v[3] === 10 ? gmo([v[3]]) : []]])); gmode.value = Math.min(v[3], 14); gmode.disabled = empty;
+    gmode.onchange = () => { a.value = gmode.value; if (+gmode.value === 9 && !(+b.value >= 1 && +b.value <= 8)) b.value = 1; if (+gmode.value === 13 && !+b.value) b.value = 1; save(false); };
     const gmul = el("select", { class: "ac", "aria-label": "Cycles per pedal sweep" }, ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => el("option", { value: n }, "×" + n))); gmul.value = Math.max(1, Math.min(8, v[4] || 1)); gmul.disabled = empty;
     gmul.onchange = () => { b.value = gmul.value; save(false); };   // 0.9.18: scrub x1-x8 (line b)
-    if (isGen) vals.replaceChildren(gmode, ...(v[3] === 9 ? [gmul] : []));
+    const gIsList = values[0x0800] && values[0x0800][Math.min(v[2], 3)] === 2;   // 0.9.44: go to value: list = position 1-32, else the value
+    if (isGen && v[3] === 13) { b.setAttribute("aria-label", gIsList ? "Position" : "Value"); b.title = gIsList ? "position in the list (1-32)" : "the value to go to (the counter takes the nearest step)"; }
+    if (isGen) vals.replaceChildren(gmode, ...(v[3] === 9 ? [gmul] : v[3] === 13 ? [" ", el("span", { class: "hint" }, gIsList ? "position" : "value"), " ", b] : []));
     // 0.9.27: pitch bend shape (num), NRPN number 0-16383 (num = LSB, the value field = MSB)
     const pbCont = evName === "cont";   // 0.9.28: on a switch only up / down
     const pbsel = el("select", { class: "ac", "aria-label": "Bend shape" }, ...(pbCont ? [[0, "up (heel 0 → toe up)"], [1, "down (heel 0 → toe down)"], [2, "both ways"], [3, "up (heel up → toe 0)"], [4, "down (heel down → toe 0)"]] : [[0, "up"], [1, "down"]]).map(([q, t]) => el("option", { value: q }, t))); pbsel.value = Math.min(v[2], pbCont ? 4 : 1); pbsel.disabled = empty;
@@ -1271,7 +1300,8 @@ function renderInputs(force) {
       rows.push(el("tr", { class: "detrow", "data-det": k }, el("td", {}), el("td", { colspan: nCols - 1 }, el("span", { class: "row", style: "gap:8px; flex-wrap:wrap" },
         ...(showCh ? [lab("channel"), ch] : []), ...(showOut ? [lab("out"), outSel] : []),
         ...(glides ? [lab("glide"), glSel, ...(gIdx ? [glShape] : [])] : []),
-        ...(hasDelay ? [lab("delay"), delay, lab("ms")] : [])))));
+        ...(hasDelay ? [lab("delay"), delay, lab("ms")] : []),
+        ...(fwNum >= 944 && evName !== "cont" && P(0x0407) ? [testButton(lineInput, k, heldEv)] : [])))));
     }
   });
   if (rowsShown.length === 0) rows.push(el("tr", {}, el("td", { colspan: nCols, class: "hint" }, "No lines: this input sends nothing. Add one, or start from a template.")));
@@ -1295,7 +1325,7 @@ function renderInputs(force) {
     ...(fwNum >= 928 ? [el("div", { class: "hrow" }, el("b", {}, "Glide"), helpText("The line's value moves to its new value over a time instead of jumping: slow swells from a quick foot, a fade on a switch, a bend that slides. Choices:\n- off: jumps (as before)\n- 20 ms … 8 s: the time for the whole range (0 → 127, or a full bend); a smaller change is quicker\n- even: a steady speed\n- smooth: fast start, slow end (sounds natural on filters)\nFor CC, CC toggle, CC 14-bit, NRPN and pitch bend. A held switch glides both ways (press and release). Send all states sends at once, without glide."))] : []),
     ...(hasOut ? [el("div", { class: "hrow" }, el("b", {}, "Out"), helpText("Where the line's messages go:\n- routing: where MIDI › Routing sends the pedals and switches\n- one port (USB 1-4, Net 1-4, TRS OUT): only there, whatever the routing\nGenerators, layers, the internal clock and send all states have no Out of their own: generators follow the routing, send all states uses each line's Out."))] : []),
     ...(cv.length ? [el("div", { class: "hrow" }, el("b", {}, "Curve"), helpText("Only on a pedal's continuous line: how the travel turns into the value between a and b. Choices:\n- linear: evenly\n- soft heel / soft toe / soft ends / soft middle: finer at that part of the travel\n- steps…: 2-32 fixed values\n" + (cv.some(n => /^c\d$/.test(n)) ? "- your curves C1-C" + cv.filter(n => /^c\d$/.test(n)).length + ": drawn by hand in the section Curves\n" : "") + "The pedal box above (Response, Dead zones) shapes the pedal itself for every line; the curve here is per line."))] : []),
-    el("div", { class: "hrow" }, el("b", {}, "Output & timing"), helpText("The button at the end of a line opens its details (closed, it shows a summary):\n- Channel: global (the box's channel, MIDI card) or 1-16\n- Out: routing (where MIDI › Routing sends pedals / switches) or one port only: USB 1-4, network 1-4, TRS OUT\n- Glide: off, or 20 ms - 8 s, even or smooth: the value moves to its new value instead of jumping (CC, CC toggle, CC 14-bit, NRPN, pitch bend)\n- Delay: 0-5 s before the line sends; a held line delays both its on and its off\nWhat an action doesn't use is left out: a key goes to the USB keyboard only, MMC and song messages have no channel.")),
+    el("div", { class: "hrow" }, el("b", {}, "Output & timing"), helpText("The button at the end of a line opens its details (closed, it shows a summary):\n- Channel: global (the box's channel, MIDI card) or 1-16\n- Out: routing (where MIDI › Routing sends pedals / switches) or one port only: USB 1-4, network 1-4, TRS OUT\n- Glide: off, or 20 ms - 8 s, even or smooth: the value moves to its new value instead of jumping (CC, CC toggle, CC 14-bit, NRPN, pitch bend)\n- Delay: 0-5 s before the line sends; a held line delays both its on and its off\n- ▶ Test: the box runs the line once, as its event would, with all of the above (held lines: hold the button; a CC toggle really flips; not for continuous lines)\nWhat an action doesn't use is left out: a key goes to the USB keyboard only, MMC and song messages have no channel.")),
     el("div", { class: "hrow" }, el("b", {}, "More actions"), helpText("Coming later:\n- SysEx (your own bytes)\n- toggle groups")));
 }
 $("btnHelp").onclick = () => { $("evHelp").classList.toggle("hidden"); $("acHelp").classList.add("hidden"); };
@@ -1474,7 +1504,7 @@ function renderCurves() {
   ui.replaceChildren(tabs, el("div", { class: "cvwrap" }, el("div", {}, sv, el("div", { style: "min-height:18px" }, readout)), side));
 }
 const GEN_SHAPES = [["sine", "triangle", "saw up", "saw down", "square", "pulse 25 %", "pulse 75 %"], ["random", "random walk ± n", "random, no repeat"],
-                    ["next", "back", "ping-pong", "shuffle"], ["wrap", "bounce"]];
+                    ["next", "back", "ping-pong", "shuffle"], ["wrap", "bounce", "stop at the end"]];   // 0.9.44: stop at the end (older firmware: only the first two)
 const GEN_TYPES = ["wave", "random", "list", "counter"];
 const GEN_STEPS = [0, 64, 48, 32, 24, 16, 12, 8, 6, 4, 3, 2];   // 0.9.16: smooth first, then fewer and fewer steps
 function genShapeName(g) { const t = values[0x0800][g]; return t === 2 ? "list" : t === 3 ? "counter" : (GEN_SHAPES[t] || [])[values[0x0801][g]] || ""; }
@@ -1563,7 +1593,7 @@ function renderGens() {
   const wave = t === 0, list = t === 2;
   const f1 = [
     stack("Type", sel("Type", GEN_TYPES.map((n, k) => [k, n]), t, v => set(0x0800, v))),
-    stack(list ? "Order" : t === 3 ? "At the end" : "Shape", sel("Shape", GEN_SHAPES[t].map((n, k) => [k, n]), sh, v => set(0x0801, v))),
+    stack(list ? "Order" : t === 3 ? "At the end" : "Shape", sel("Shape", GEN_SHAPES[t].slice(0, t === 3 && fwNum < 944 ? 2 : 99).map((n, k) => [k, n]), sh, v => set(0x0801, v))),
     ...(wave ? [stack("Start point", sel("Start point", Array.from({ length: 24 }, (_, k) => [k * 15, `${k * 15}°`]), values[0x0802][g], v => set(0x0802, v))),
                 stack("Resolution", sel("Resolution", GEN_STEPS.map(n => [n, n ? `${n} steps` : "smooth"]), GEN_STEPS.includes(values[0x0803][g]) ? values[0x0803][g] : 0, v => set(0x0803, v)))] : []),
     ...(t === 1 && sh === 1 ? [stack("Walk ±", num("Walk step", 0x080D, 1, 64))] : t === 3 ? [stack("Step", num("Counter step", 0x080D, 1, 64))] : [])];
@@ -1572,7 +1602,7 @@ function renderGens() {
   secs.onchange = () => set(0x0805, Math.max(2, Math.min(6000, Math.round(+secs.value * 100) || 2)));
   const f2 = [
     stack(wave ? "One cycle" : "Every step", sel("Speed", [[0, "free"], [1, "clock"]], sync, v => set(0x0804, v)),
-      ...(sync ? [sel("Note length", P(0x0806).labels.map((l, k) => [k, l]), values[0x0806][g], v => set(0x0806, v))] : [secs, el("span", { class: "hint" }, "s")])),
+      ...(sync ? [sel("Note length", [0, 1, 2, 13, 3, 4, 14, 5, 6, 15, 7, 8, 9, 10, 11, 12].filter(k => k < P(0x0806).labels.length).map(k => [k, P(0x0806).labels[k]]), values[0x0806][g], v => set(0x0806, v))] : [secs, el("span", { class: "hint" }, "s")])),
     stack("Plays", sel("Plays", t === 1 ? [[0, "endless"], [1, "1 value"], ...Array.from({ length: 15 }, (_, k) => [k + 2, `${k + 2} values`])]   // 0.9.16: random counts values (each one new)
       : [[0, "cycling"], [1, wave ? "once" : "once through"], ...Array.from({ length: 15 }, (_, k) => [k + 2, wave ? `${k + 2} times` : `${k + 2} times through`])], values[0x0807][g], v => set(0x0807, v))),
     stack("Sends", sel("Sends", [[0, "CC"], [1, "prog. change"], [2, "note"]], values[0x0808][g], v => set(0x0808, v)),
@@ -1609,7 +1639,7 @@ const GEN_HELP = [
   ["wave", "Wave", "A shape that repeats. Shapes:\n- sine\n- triangle\n- saw up: rises, then jumps down\n- saw down\n- square: half high, half low\n- pulse 25 %: high a quarter of the time\n- pulse 75 %: high three quarters of the time\nSettings:\n- start point: where in the shape it begins (0° = the start as drawn, 180° = half way)\n- resolution: smooth, or the cycle cut into even steps (64 … 2)\n- plays: counts cycles"],
   ["random", "Random", "Each step picks a new value in the range. Nothing is stored, so it never plays the same sequence again. Kinds:\n- random: any value\n- random walk ± n: at most n away from the last value, so it wanders slowly\n- random, no repeat: any value, but never the same one twice in a row (with a small range every step is a change you hear)\nSettings:\n- every step: how often a new value comes\n- plays: how many values before it stops (endless = until stopped)"],
   ["list", "List", "Your own values: up to 32 CC values, program numbers or notes (by what it sends). Orders:\n- next: in order, then from the start\n- back: in reverse order\n- ping-pong: forwards, then backwards (1 5 8 12 8 5 1 …)\n- shuffle: every value once per pass, in a new random order each pass\nPlays counts passes through the list."],
-  ["counter", "Counter", "Counts from the low to the high value of the range by the step (0, 10, 20 …). At the end:\n- wrap: starts at the low value again\n- bounce: turns around and counts back down\nPlays counts passes."],
+  ["counter", "Counter", "Counts from the low to the high value of the range by the step (0, 10, 20 …). At the end:\n- wrap: starts at the low value again\n- bounce: turns around and counts back down\n- stop at the end: stays at the high value (and at the low value going back): program up / down that doesn't jump from the last sound to the first\nPlays counts passes.\nRecipe, program up / down: G1 = counter, sends program change, range 0-127 step 1, stop at the end; a switch: tap release → step, long press → step back; another line: go to value 10 for a favourite, send again after a synth was switched on."],
   ["drive", "Driving it", "Lines with the action \"Generator\" drive it:\n- time: start, restart, start / stop, restart / stop or runs while held lets it run at its speed (free in seconds, or at the clock tempo)\n- switch: a \"step\" line moves it one step per press (a smooth wave: an eighth of a cycle)\n- pedal: a \"scrub\" line lets the pedal pick the point (heel = start, toe = end of ×1-×8 cycles)\nFreezing it:\n- hold: what it sends freezes, the generator goes on; when hold ends it jumps to where it is now\n- pause while held: the generator stands still while the switch is down, then continues from the same point"]];
 let genHelpOpen = false;
 function genHelp() {               // 0.9.17: the same style as "When does each event happen?"
@@ -1698,6 +1728,17 @@ function renderLayers() {
     });
     pick.push(el("div", { class: "row", id: "tgAcross", style: "gap:10px; margin:0 0 12px; flex-wrap:wrap; align-items:center" }, el("span", {}, "Toggle groups across layers"), ...boxes,
       el("span", { class: "hint" }, "ticked: a CC toggle turning on also turns off its group's toggles in the other layers")));
+  }
+  const pal = P(0x0609);                           // 0.9.44 always one on
+  if (pal) {
+    const m = values[0x0609] ? values[0x0609][0] : 0;
+    const boxes = [1, 2, 3, 4, 5, 6, 7, 8].map(g => {
+      const cb = el("input", { type: "checkbox", "data-tg": g, "aria-label": `Group ${g}: always one on` }); cb.checked = !!((m >> (g - 1)) & 1);
+      cb.onchange = async () => { let v = 0; for (const c of document.querySelectorAll("#tgAlways input")) if (c.checked) v |= 1 << (c.dataset.tg - 1); await setValue(pal, 0, v); };
+      return el("label", { style: "display:inline-flex; gap:4px; align-items:center" }, cb, `${g}`);
+    });
+    pick.push(el("div", { class: "row", id: "tgAlways", style: "gap:10px; margin:0 0 12px; flex-wrap:wrap; align-items:center" }, el("span", {}, "Always one on"), ...boxes,
+      el("span", { class: "hint" }, "ticked: pressing the toggle that is on doesn't turn it off (it sends its a again), like amp channels; until the first press none is on")));
   }
   ui.replaceChildren(el("div", { class: "row", id: "layerPills" }, ...pills), card, ...pick,
     el("div", { style: "overflow-x:auto" }, el("table", { id: "layerTable" }, ...tr)),
